@@ -1,0 +1,68 @@
+services:
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    environment:
+      NODE_ENV: test
+      PORT: 3000
+      DATABASE_URL: postgres://street:street@postgres:5432/street_test
+      REDIS_URL: redis://redis:6379
+      JWT_JWKS_URL: http://jwks-stub:8080/jwks.json
+      JWT_ISSUER: http://jwks-stub:8080
+      JWT_AUDIENCE: street-e2e
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      jwks-stub:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: street
+      POSTGRES_PASSWORD: street
+      POSTGRES_DB: street_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U street -d street_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - e2e-postgres:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  jwks-stub:
+    image: node:20-slim
+    working_dir: /stub
+    command: ["node", "server.js"]
+    volumes:
+      - ./tests/e2e/jwks-stub:/stub:ro
+      - ./node_modules:/stub/node_modules:ro
+    environment:
+      PORT: 8080
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  e2e-postgres:

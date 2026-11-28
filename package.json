@@ -1,0 +1,36 @@
+{
+  "name": "street-game-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@10.9.9",
+  "workspaces": [
+    "packages/engine",
+    "packages/bots",
+    "apps/server",
+    "apps/mobile"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit && npm run typecheck --workspace apps/mobile",
+    "test": "vitest run apps/server packages/engine",
+    "e2e": "vitest run tests/e2e",
+    "e2e:docker": "bash tests/e2e/docker/run.sh",
+    "load": "tsx tests/load/run.ts",
+    "test:mobile": "npm test --workspace apps/mobile",
+    "test:redis": "REDIS_URL=${REDIS_URL:?Set REDIS_URL to run Redis store tests} vitest run apps/server packages/engine"
+  },
+  "dependencies": {
+    "@street/engine": "file:packages/engine",
+    "ioredis": "^5.4.2",
+    "pg": "^8.23.1",
+    "socket.io": "^4.8.1",
+    "zod": "^4.6.7",
+    "@street/bots": "file:packages/bots"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "socket.io-client": "^4.8.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  }
+}

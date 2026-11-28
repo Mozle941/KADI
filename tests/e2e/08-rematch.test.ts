@@ -1,0 +1,41 @@
+import { expect, it } from 'vitest';
+import { setupE2E, assertGameFinished } from './support.js';
+import { roomWithBots, startGame, eventually, balanceSnapshot } from './scenarios.js';
+it('08: rematch charges connected players only and drops disconnected member', async () => {
+  const c = await setupE2E();
+  try {
+    const { sockets, users } = await roomWithBots(c, 3);
+    const firstGameBalances = await balanceSnapshot(c, users);
+    await startGame(c, sockets);
+    await c.runBots(await c.record(users[0]!));
+    const prior = await c.record(users[0]!);
+    const winnerId = prior.game!.players[prior.game!.winnerSeat!]!.id;
+    await assertGameFinished(c, prior, firstGameBalances, users);
+    await eventually(() => Promise.resolve(users.map((id) => c.gameOverCounts.get(id) ?? 0)), (counts) => counts.every((count) => count === 1));
+    for (const userId of users) expect(c.gameOverCounts.get(userId), `seed=${c.seed} first game-over ${userId}`).toBe(1);
+    const disconnectedIndex = users.findIndex((id) => id !== winnerId);
+    const disconnectedId = users[disconnectedIndex]!;
+    sockets[disconnectedIndex]!.disconnect();
+    const activeUsers = users.filter((id) => id !== disconnectedId);
+    const beforeRematch = await balanceSnapshot(c, users);
+    const winner = sockets[users.indexOf(winnerId)]!;
+    const result = await c.start(winner);
+    expect(result, `seed=${c.seed}`).toMatchObject({ ok: true });
+    const rematch = await eventually(() => c.record(winnerId), (record) => record.phase === 'PLAYING' && record.gameId !== prior.gameId);
+    expect(rematch.game!.players[rematch.game!.current]!.id).toBe(winnerId);
+    expect(rematch.members.map((member) => member.userId)).not.toContain(disconnectedId);
+    for (const userId of activeUsers) expect(await c.wallet.getBalance(userId)).toBe(beforeRematch[userId]! - 200);
+    expect(await c.wallet.getBalance(disconnectedId)).toBe(beforeRematch[disconnectedId]);
+    await c.runBots(rematch);
+    const finalRematch = await c.record(winnerId);
+    await assertGameFinished(c, finalRematch, Object.fromEntries(activeUsers.map((id) => [id, beforeRematch[id]!])), activeUsers);
+    await eventually(() => Promise.resolve(activeUsers.map((id) => c.gameOverCounts.get(id) ?? 0)), (counts) => counts.every((count) => count === 2));
+    await eventually(() => Promise.resolve(c.gameOverCounts.get(disconnectedId) ?? 0), (count) => count === 1);
+    expect(await c.wallet.getBalance(disconnectedId)).toBe(beforeRematch[disconnectedId]);
+    for (const userId of activeUsers) expect(c.gameOverCounts.get(userId), `seed=${c.seed} rematch game-over ${userId}`).toBe(2);
+    expect(c.gameOverCounts.get(disconnectedId), `seed=${c.seed} disconnected game-over ${disconnectedId}`).toBe(1);
+    const beforeTotal = users.reduce((sum, id) => sum + beforeRematch[id]!, 0);
+    const afterTotal = await Promise.all(users.map((id) => c.wallet.getBalance(id))).then((values) => values.reduce((sum, value) => sum + value, 0));
+    expect(afterTotal, `seed=${c.seed} rematch coin conservation`).toBe(beforeTotal);
+  } catch (error) { console.error(`seed=${c.seed} scenario=8`); throw error; }
+});

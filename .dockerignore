@@ -1,0 +1,15 @@
+**/node_modules
+**/.git
+.git
+.gitignore
+**/dist
+**/coverage
+**/.expo
+**/.cache
+**/.env
+**/.env.*
+!**/.env.example
+tests
+docs
+*.zip
+*.log
