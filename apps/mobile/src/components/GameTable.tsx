@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import type { Card, PlayItem, Suit, Rank } from '@street/engine';
 import type { GameEvent, GameStatePayload, RoomState } from '../protocol';
 import { bannerText } from '../logic/bannerText';
 import { drawEnabled, drawLabel } from '../logic/drawEnabled';
 import { paramPlan, type ParamPlan } from '../logic/paramPlan';
 import { toggleSelection } from '../logic/selection';
-import { CardBack } from './CardBack';
 import { CardFace, CardTile } from './CardTile';
 import { ConnectionOverlay } from './ConnectionOverlay';
 import { playUiSound } from '../lib/uiSound';
+import { Avatar, EllipseTable, RoomBackground, ThemeCardBack, type ThemeKey } from './design';
 
 const SUITS: Suit[] = ['H', 'D', 'S', 'C'];
 const RANKS: Rank[] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -34,6 +34,7 @@ type Props = {
   onKadi: () => Promise<boolean>;
   offline?: boolean;
   onLeave?: () => void;
+  theme?: ThemeKey;
 };
 type SheetState = { card: Card; plan: ParamPlan; chosenSuit?: Suit; chosenRank?: Rank; cancelPart?: 'SUIT' | 'RANK' };
 type MeasuredBox = { x: number; y: number; width: number; height: number };
@@ -68,7 +69,7 @@ function initials(name: string): string {
   return name.trim().split(/\s+/).map((part) => part[0] ?? '').join('').slice(0, 2).toUpperCase();
 }
 
-export function GameTable({ game, room, userId, events, connected, busy, error, now = Date.now, onPlay, onDraw, onKadi, offline = false, onLeave }: Props) {
+export function GameTable({ game, room, userId, events, connected, busy, error, now = Date.now, onPlay, onDraw, onKadi, offline = false, onLeave, theme = 'casino' }: Props) {
   const ownSeat = room.members.find((member) => member.userId === userId)?.seat ?? null;
   const ownName = room.members.find((member) => member.userId === userId)?.displayName ?? 'Player';
   const ownPlayer = ownSeat === null ? undefined : game.players.find((player) => player.seat === ownSeat);
@@ -262,67 +263,48 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
   }, [events, room]);
 
   return (
-    <View style={styles.screen}>
-      <Text pointerEvents="none" accessibilityElementsHidden style={styles.tableWatermark}>♠</Text>
-      <View pointerEvents="none" style={styles.backgroundPattern}>{patternMarks.map((index) => <View key={index} style={[styles.patternDiamond, { left: `${index * 12.5}%`, backgroundColor: index % 2 === 0 ? '#311037' : '#35113b' }]} />)}</View>
+    <RoomBackground theme={theme} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.tableHeader}>
           <Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={!onLeave} onPress={() => setConfirmLeave(true)} style={styles.backButton}><Text style={styles.backGlyph}>‹</Text></Pressable>
-          <View style={styles.headerTitle}><Text style={styles.eyebrow}>High Rollers</Text><Text style={styles.roomLabel}>ROOM {room.code}</Text></View>
-          <View style={styles.livePill}><View style={styles.coinIcon}><Text style={styles.coinGlyph}>●</Text></View><Text numberOfLines={1} style={styles.liveText}>{ownName}</Text></View>
+          <View style={styles.headerTitle}><Text style={styles.eyebrow}>NIKO KADI</Text><Text style={styles.roomLabel}>ROOM {room.code}</Text></View>
+          <View style={styles.livePill}><Text numberOfLines={1} style={styles.liveText}>{ownName}</Text></View>
         </View>
         <View style={styles.tableStage} accessibilityLabel="Players">
-          <View style={styles.tableSurface}>
-            <Text style={styles.potLabel}><Text style={styles.coinGlyph}>● </Text>Pot {pot.toLocaleString()}</Text>
+          <EllipseTable theme={theme} style={styles.tableSurface}>
+            <Text style={styles.potLabel}>●  POT  {pot.toLocaleString()}</Text>
             <View style={styles.cardStacks}>
               <View style={styles.pileColumn}>
                 <View ref={drawPileRef} collapsable={false} accessibilityLabel={`Draw pile, ${game.drawPileCount} cards`} style={styles.drawPile}>
-                  <CardBack size="pile" style={styles.stackCardBack} />
-                  <CardBack size="pile" style={styles.stackCardFront} />
-                </View>
-                <Text style={styles.pileLabel}>DRAW · {game.drawPileCount}</Text>
+                  <ThemeCardBack theme={theme} width={48} />
+                  <ThemeCardBack theme={theme} width={48} />
+                </View><Text style={styles.pileLabel}>DRAW · {game.drawPileCount}</Text>
               </View>
               <View style={styles.pileColumn}>
                 <View style={styles.cardStack} accessibilityLabel={`Discard pile, ${game.discardCount} cards, top ${topCardLabel}`}>
-                  <CardBack size="pile" style={styles.stackCardBack} />
-                  <CardBack size="pile" style={styles.stackCardFront} />
-                  <CardFace card={game.topCard} style={styles.topCard} />
-                </View>
-                <Text style={styles.pileLabel}>DISCARD · {game.discardCount}</Text>
+                  <ThemeCardBack theme={theme} width={48} /><ThemeCardBack theme={theme} width={48} />
+                  <CardFace card={game.topCard} width={48} style={styles.topCard} />
+                </View><Text style={styles.pileLabel}>DISCARD · {game.discardCount}</Text>
               </View>
             </View>
             {game.pending?.kind === 'DRAW' ? <Text style={styles.penaltyBadge}>+{game.pending.total}</Text> : null}
             {texts.map((text) => <Text key={text} style={styles.banner}>{text}</Text>)}
             <Text style={styles.tableDirection}>{game.direction === 1 ? 'PLAY GOES LEFT' : 'PLAY REVERSED'}</Text>
-          </View>
+          </EllipseTable>
           {game.players.map((player) => {
             const member = room.members.find((item) => item.seat === player.seat);
             const current = player.seat === game.current;
             const relativeSeat = ownSeat === null ? player.seat : (player.seat - ownSeat + game.players.length) % game.players.length;
             const angle = Math.PI / 2 + (relativeSeat / game.players.length) * Math.PI * 2;
-            const seatStyle = { left: `${50 + Math.cos(angle) * 34}%`, top: `${50 + Math.sin(angle) * 39}%` };
+            const seatStyle = { left: `${50 + Math.cos(angle) * 43}%`, top: `${50 + Math.sin(angle) * 43}%` };
             const name = member?.displayName ?? `Player ${player.seat + 1}`;
-            return (
-              <View key={player.seat} ref={(node) => { seatRefs.current[player.seat] = node; }} collapsable={false} testID={`seat-${player.seat}`} style={[styles.seat, seatStyle, current && styles.currentSeat]}>
-                <View style={[styles.avatar, { backgroundColor: avatarColors[player.seat % avatarColors.length] }, current && styles.currentAvatar]}>
-                  <Text style={styles.avatarText}>{initials(name)}</Text>
-                  <View style={[styles.dot, member?.connected ? styles.connected : styles.disconnected]} />
-                  <Text style={styles.cardCount}>{player.handCount}</Text>
-                </View>
-                <Text numberOfLines={1} style={styles.seatName}>{player.seat === ownSeat ? 'You' : name}</Text>
-                <Text accessibilityLabel={`${player.seat === ownSeat ? 'Your' : name} seat hand count, ${player.handCount} ${player.handCount === 1 ? 'card' : 'cards'}`} style={styles.seatHandCount}>
-                  {player.handCount} {player.handCount === 1 ? 'card' : 'cards'}
-                </Text>
-                {player.seat !== ownSeat ? (
-                  <View testID={`seat-${player.seat}-hand`} accessibilityLabel={`${name} hand, ${player.handCount} cards face down`} style={styles.faceDownHand}>
-                    {Array.from({ length: player.handCount }, (_, index) => (
-                      <CardBack key={`${player.seat}-back-${index}`} size="compact" testID={`face-down-card-${player.seat}-${index}`} style={[styles.faceDownCard, { left: index * 5 }]} />
-                    ))}
-                  </View>
-                ) : null}
-                {current ? <Text style={styles.turnLabel}>{player.seat === ownSeat ? 'YOUR TURN' : 'TURN'}</Text> : null}
-              </View>
-            );
+            return <View key={player.seat} ref={(node) => { seatRefs.current[player.seat] = node; }} collapsable={false} testID={`seat-${player.seat}`} style={[styles.seat, seatStyle, current && styles.currentSeat]}>
+              <View style={[styles.avatarRing, current && styles.currentAvatar]}><Avatar label={initials(name)} color={avatarColors[player.seat % avatarColors.length] ?? '#f3c4d6'} theme={theme} size={42} accessibilityLabel={name} /><View style={[styles.dot, member?.connected ? styles.connected : styles.disconnected]} /><Text style={styles.cardCount}>{player.handCount}</Text></View>
+              <Text numberOfLines={1} style={styles.seatName}>{player.seat === ownSeat ? 'You' : name}</Text>
+              <Text accessibilityLabel={`${player.seat === ownSeat ? 'Your' : name} seat hand count, ${player.handCount} ${player.handCount === 1 ? 'card' : 'cards'}`} style={styles.seatHandCount}>{player.handCount} {player.handCount === 1 ? 'card' : 'cards'}</Text>
+              {player.seat !== ownSeat ? <View testID={`seat-${player.seat}-hand`} accessibilityLabel={`${name} hand, ${player.handCount} cards face down`} style={styles.faceDownHand}>{Array.from({ length: player.handCount }, (_, index) => <View key={`${player.seat}-back-${index}`} testID={`face-down-card-${player.seat}-${index}`} style={[styles.faceDownCard, { left: index * 5 }]}><ThemeCardBack theme={theme} width={13} /></View>)}</View> : null}
+              {current ? <Text style={styles.turnLabel}>{player.seat === ownSeat ? 'YOUR TURN' : 'TURN'}</Text> : null}
+            </View>;
           })}
         </View>
         <View style={styles.centerPanel}>
@@ -330,29 +312,13 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
           <Text style={styles.timerText}>{offline ? isTurn ? 'Your turn · offline' : `${turnName} · offline` : isTurn && deadlineRemaining === 0 ? 'Time’s up · waiting for table' : isTurn ? `Your turn  ·  ${Math.ceil(deadlineRemaining / 1_000)}s` : `${turnName}'s turn  ·  ${Math.ceil(deadlineRemaining / 1_000)}s`}</Text>
           {isTurn && ownPlayer && ownPlayer.timeouts > 0 ? <Text style={styles.timeoutCount}>{ownPlayer.timeouts} of 3 timeouts</Text> : null}
         </View>
-        {spectator ? <Text accessibilityRole="alert" style={styles.spectator}>{spectatorMessage}</Text> : (
-          <View style={styles.handBlock}>
-            <Text style={styles.handTitle}>Your hand · {hand.length} {hand.length === 1 ? 'card' : 'cards'}</Text>
-            {isTurn ? <Text accessibilityLiveRegion="polite" style={styles.handInstruction}>{handInstruction}</Text> : null}
-            <View collapsable={false} style={styles.handViewport}>
-              <ScrollView
-                testID="player-hand-scroll"
-                horizontal
-                showsHorizontalScrollIndicator
-                keyboardShouldPersistTaps="handled"
-                accessibilityLabel={`Your hand, ${hand.length} ${hand.length === 1 ? 'card' : 'cards'}`}
-                accessibilityHint="Scroll horizontally to see every card in your hand."
-                contentContainerStyle={styles.hand}
-              >
-              {hand.map((card, index) => {
-                const selectedIndex = selection.findIndex((item) => item.id === card.id);
-                const dimmed = selection.length === 0 && !legalIds.includes(card.id);
-                return <CardTile key={card.id} card={card} selectedIndex={selectedIndex} dimmed={dimmed} disabled={!selectable(card)} onPress={() => tapCard(card)} style={[styles.handCard, { zIndex: selectedIndex >= 0 ? 4 : index }]} />;
-              })}
-              </ScrollView>
-            </View>
-          </View>
-        )}
+        {spectator ? <Text accessibilityRole="alert" style={styles.spectator}>{spectatorMessage}</Text> : <View style={styles.handBlock}>
+          <Text style={styles.handTitle}>Your hand · {hand.length} {hand.length === 1 ? 'card' : 'cards'}</Text>
+          {isTurn ? <Text accessibilityLiveRegion="polite" style={styles.handInstruction}>{handInstruction}</Text> : null}
+          <View collapsable={false} style={styles.handViewport}><ScrollView testID="player-hand-scroll" horizontal showsHorizontalScrollIndicator keyboardShouldPersistTaps="handled" accessibilityLabel={`Your hand, ${hand.length} ${hand.length === 1 ? 'card' : 'cards'}`} accessibilityHint="Scroll horizontally to see every card in your hand." contentContainerStyle={styles.hand}>
+            {hand.map((card, index) => { const selectedIndex = selection.findIndex((item) => item.id === card.id); const dimmed = selection.length === 0 && !legalIds.includes(card.id); return <CardTile key={card.id} card={card} selectedIndex={selectedIndex} dimmed={dimmed} disabled={!selectable(card)} onPress={() => tapCard(card)} width={55} style={[styles.handCard, { zIndex: selectedIndex >= 0 ? 4 : index }]} />; })}
+          </ScrollView></View>
+        </View>}
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         {toasts.map((toast, index) => <Text key={`${toast}-${index}`} accessibilityRole="alert" style={styles.toast}>{toast}</Text>)}
       </ScrollView>
@@ -362,132 +328,52 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
         {game.phase === 'PLAYING' && ownPlayer?.status === 'ACTIVE' ? <Pressable accessibilityRole="button" disabled={!connected || busy || kadiCooldown} onPress={() => void callKadi()} style={({ pressed }) => [styles.action, styles.kadiAction, (!connected || busy || kadiCooldown) && styles.disabled, pressed && styles.actionPressed]}><Text style={styles.actionText}>Niko Kadi</Text></Pressable> : null}
         {selection.length > 0 ? <Pressable accessibilityRole="button" disabled={!connected || busy} onPress={() => setSelection([])} style={[styles.clearAction, (!connected || busy) && styles.disabled]}><Text style={styles.clearText}>Clear selection</Text></Pressable> : null}
       </View> : null}
-      <Modal transparent visible={sheet !== null} animationType="none" onRequestClose={() => setSheet(null)}>
-        <View style={styles.modalBackdrop}>
-          <Animated.View testID="parameter-sheet" style={[styles.sheet, { opacity: sheetProgress, transform: [{ translateY: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) }, { scale: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [0.98, 1] }) }] }]}>
-            <Text style={styles.sheetTitle}>{sheet?.plan.kind === 'chooseCancelPart' ? 'Choose what to cancel' : sheet?.chosenSuit ? 'Choose a rank' : sheet?.plan.kind === 'chooseRequest' ? 'Choose a suit' : 'Choose a suit'}</Text>
-            {sheet?.plan.kind === 'chooseCancelPart' ? sheet.plan.parts.map((part) => <Pressable key={part} accessibilityRole="button" style={styles.sheetButton} onPress={() => chooseCancel(part)}><Text style={styles.actionText}>Cancel {part.toLowerCase()}</Text></Pressable>) : null}
-            {sheet?.plan.kind === 'chooseSuit' ? <View style={styles.suitGrid}>{SUITS.map((suit) => <Animated.View key={suit} style={{ flex: 1, transform: [{ scale: suitScales[suit] }] }}><Pressable accessibilityRole="button" accessibilityLabel={`${suitNames[suit]} ${suitSymbols[suit]}`} accessibilityState={{ selected: sheet.chosenSuit === suit }} style={({ pressed }) => [styles.suitTile, sheet.chosenSuit === suit && styles.suitTileSelected, pressed && styles.suitTilePressed]} onPress={() => chooseSuit(suit)}><Text style={[styles.suitGlyph, (suit === 'H' || suit === 'D') && styles.suitRed]}>{suitSymbols[suit]}</Text><Text style={styles.suitName}>{suitNames[suit]}</Text></Pressable></Animated.View>)}</View> : null}
-            {sheet?.plan.kind === 'chooseRequest' && !sheet.chosenSuit ? <View style={styles.suitGrid}>{sheet.plan.suits.map((suit) => <Animated.View key={suit} style={{ flex: 1, transform: [{ scale: suitScales[suit] }] }}><Pressable accessibilityRole="button" accessibilityLabel={`${suitNames[suit]} ${suitSymbols[suit]}`} accessibilityState={{ selected: sheet.chosenSuit === suit }} style={({ pressed }) => [styles.suitTile, sheet.chosenSuit === suit && styles.suitTileSelected, pressed && styles.suitTilePressed]} onPress={() => chooseSuit(suit)}><Text style={[styles.suitGlyph, (suit === 'H' || suit === 'D') && styles.suitRed]}>{suitSymbols[suit]}</Text><Text style={styles.suitName}>{suitNames[suit]}</Text></Pressable></Animated.View>)}</View> : null}
-            {sheet?.plan.kind === 'chooseSuit' ? <Pressable accessibilityRole="button" disabled={!sheet.chosenSuit || busy} style={[styles.sheetButton, styles.sheetConfirm, (!sheet.chosenSuit || busy) && styles.disabled]} onPress={() => { if (sheet.chosenSuit) void doPlay({ chosenSuit: sheet.chosenSuit }); }}><Text style={styles.sheetConfirmText}>Confirm suit</Text></Pressable> : null}
-            {sheet?.plan.kind === 'chooseRequest' && sheet.chosenSuit ? RANKS.filter((rank) => NORMAL_RANKS.includes(rank) && hand.some((card) => card.id !== sheet.card.id && card.suit === sheet.chosenSuit && card.rank === rank)).map((rank) => <Pressable key={rank} accessibilityRole="button" style={styles.sheetButton} onPress={() => chooseRank(rank)}><Text style={styles.actionText}>{rank}</Text></Pressable>) : null}
-            <Pressable accessibilityRole="button" style={styles.cancelButton} onPress={() => setSheet(null)}><Text style={styles.cancelLeaveText}>Cancel</Text></Pressable>
-          </Animated.View>
-        </View>
-      </Modal>
-      <Modal transparent visible={confirmLeave} animationType="fade" onRequestClose={() => setConfirmLeave(false)}>
-        <View style={styles.modalBackdrop}><View style={styles.leaveDialog}>
-          <Text style={styles.leaveTitle}>{offline ? 'Back to practice?' : 'Leave this table?'}</Text>
-          <Text style={styles.leaveCopy}>{offline ? 'Your practice progress will be saved, and you can resume it later.' : 'Leaving during a game forfeits your seat and your current game stake.'}</Text>
-          <Pressable accessibilityRole="button" style={styles.confirmLeaveButton} onPress={() => { setConfirmLeave(false); onLeave?.(); }}><Text style={styles.actionText}>{offline ? 'Back to practice' : 'Leave game'}</Text></Pressable>
-          <Pressable accessibilityRole="button" style={styles.cancelLeaveButton} onPress={() => setConfirmLeave(false)}><Text style={styles.cancelLeaveText}>{offline ? 'Stay in game' : 'Stay at table'}</Text></Pressable>
-        </View></View>
-      </Modal>
-      <Modal transparent visible={confirmDangerousDraw} animationType="fade" onRequestClose={() => setConfirmDangerousDraw(false)}>
-        <View style={styles.modalBackdrop}><View style={styles.leaveDialog}>
-          <Text style={styles.leaveTitle}>Drawing will eliminate you</Text>
-          <Text style={styles.leaveCopy}>Drawing {drawCount} {drawCount === 1 ? 'card' : 'cards'} would take your hand from {ownPlayer?.handCount ?? 0} to {(ownPlayer?.handCount ?? 0) + drawCount}, above this table’s chosen limit of {room.config.drawCap}. You will be eliminated if the full draw is completed.</Text>
-          <Pressable accessibilityRole="button" style={styles.confirmLeaveButton} onPress={() => { setConfirmDangerousDraw(false); playUiSound('action'); void onDraw(); }}><Text style={styles.actionText}>Draw anyway</Text></Pressable>
-          <Pressable accessibilityRole="button" style={styles.cancelLeaveButton} onPress={() => setConfirmDangerousDraw(false)}><Text style={styles.cancelLeaveText}>Cancel</Text></Pressable>
-        </View></View>
-      </Modal>
+      {sheet !== null || confirmLeave || confirmDangerousDraw ? <View style={styles.overlay}>
+        <View pointerEvents="none" style={styles.scrim} />
+        {sheet !== null ? <Animated.View testID="parameter-sheet" style={[styles.sheet, { opacity: sheetProgress, transform: [{ translateY: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) }, { scale: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [0.98, 1] }) }] }]}>
+          <Text style={styles.sheetTitle}>{sheet.plan.kind === 'chooseCancelPart' ? 'Choose what to cancel' : sheet.chosenSuit ? 'Choose a rank' : 'Choose a suit'}</Text>
+          {sheet.plan.kind === 'chooseCancelPart' ? sheet.plan.parts.map((part) => <Pressable key={part} accessibilityRole="button" style={styles.sheetButton} onPress={() => chooseCancel(part)}><Text style={styles.actionText}>Cancel {part.toLowerCase()}</Text></Pressable>) : null}
+          {sheet.plan.kind === 'chooseSuit' ? <View style={styles.suitGrid}>{SUITS.map((suit) => <Animated.View key={suit} style={{ flex: 1, transform: [{ scale: suitScales[suit] }] }}><Pressable accessibilityRole="button" accessibilityLabel={`${suitNames[suit]} ${suitSymbols[suit]}`} accessibilityState={{ selected: sheet.chosenSuit === suit }} style={({ pressed }) => [styles.suitTile, sheet.chosenSuit === suit && styles.suitTileSelected, pressed && styles.suitTilePressed]} onPress={() => chooseSuit(suit)}><Text style={[styles.suitGlyph, (suit === 'H' || suit === 'D') && styles.suitRed]}>{suitSymbols[suit]}</Text><Text style={styles.suitName}>{suitNames[suit]}</Text></Pressable></Animated.View>)}</View> : null}
+          {sheet.plan.kind === 'chooseRequest' && !sheet.chosenSuit ? <View style={styles.suitGrid}>{sheet.plan.suits.map((suit) => <Animated.View key={suit} style={{ flex: 1, transform: [{ scale: suitScales[suit] }] }}><Pressable accessibilityRole="button" accessibilityLabel={`${suitNames[suit]} ${suitSymbols[suit]}`} accessibilityState={{ selected: sheet.chosenSuit === suit }} style={({ pressed }) => [styles.suitTile, sheet.chosenSuit === suit && styles.suitTileSelected, pressed && styles.suitTilePressed]} onPress={() => chooseSuit(suit)}><Text style={[styles.suitGlyph, (suit === 'H' || suit === 'D') && styles.suitRed]}>{suitSymbols[suit]}</Text><Text style={styles.suitName}>{suitNames[suit]}</Text></Pressable></Animated.View>)}</View> : null}
+          {sheet.plan.kind === 'chooseSuit' ? <Pressable accessibilityRole="button" disabled={!sheet.chosenSuit || busy} style={[styles.sheetButton, styles.sheetConfirm, (!sheet.chosenSuit || busy) && styles.disabled]} onPress={() => { if (sheet.chosenSuit) void doPlay({ chosenSuit: sheet.chosenSuit }); }}><Text style={styles.sheetConfirmText}>Confirm suit</Text></Pressable> : null}
+          {sheet.plan.kind === 'chooseRequest' && sheet.chosenSuit ? RANKS.filter((rank) => NORMAL_RANKS.includes(rank) && hand.some((card) => card.id !== sheet.card.id && card.suit === sheet.chosenSuit && card.rank === rank)).map((rank) => <Pressable key={rank} accessibilityRole="button" style={styles.sheetButton} onPress={() => chooseRank(rank)}><Text style={styles.actionText}>{rank}</Text></Pressable>) : null}
+          <Pressable accessibilityRole="button" style={styles.cancelButton} onPress={() => setSheet(null)}><Text style={styles.cancelLeaveText}>Cancel</Text></Pressable>
+        </Animated.View> : confirmLeave ? <View style={styles.dialog}>
+          <Text style={styles.sheetTitle}>{offline ? 'Back to practice?' : 'Leave this table?'}</Text><Text style={styles.leaveCopy}>{offline ? 'Your practice progress will be saved, and you can resume it later.' : 'Leaving during a game forfeits your seat and your current game stake.'}</Text>
+          <Pressable accessibilityRole="button" style={styles.confirmLeaveButton} onPress={() => { setConfirmLeave(false); onLeave?.(); }}><Text style={styles.actionText}>{offline ? 'Back to practice' : 'Leave game'}</Text></Pressable><Pressable accessibilityRole="button" style={styles.cancelLeaveButton} onPress={() => setConfirmLeave(false)}><Text style={styles.cancelLeaveText}>{offline ? 'Stay in game' : 'Stay at table'}</Text></Pressable>
+        </View> : <View style={styles.dialog}>
+          <Text style={styles.sheetTitle}>Drawing will eliminate you</Text><Text style={styles.leaveCopy}>Drawing {drawCount} {drawCount === 1 ? 'card' : 'cards'} would take your hand from {ownPlayer?.handCount ?? 0} to {(ownPlayer?.handCount ?? 0) + drawCount}, above this table’s chosen limit of {room.config.drawCap}. You will be eliminated if the full draw is completed.</Text>
+          <Pressable accessibilityRole="button" style={styles.confirmLeaveButton} onPress={() => { setConfirmDangerousDraw(false); playUiSound('action'); void onDraw(); }}><Text style={styles.actionText}>Draw anyway</Text></Pressable><Pressable accessibilityRole="button" style={styles.cancelLeaveButton} onPress={() => setConfirmDangerousDraw(false)}><Text style={styles.cancelLeaveText}>Cancel</Text></Pressable>
+        </View>}
+      </View> : null}
       <ConnectionOverlay visible={!connected} />
-      {cardFlight ? <Animated.View testID="card-deal-flight" pointerEvents="none" style={[styles.flyingCard, { left: cardFlight.x, top: cardFlight.y, width: Math.min(48, cardFlight.width), height: Math.min(70, cardFlight.height), opacity: flightProgress.interpolate({ inputRange: [0, 0.82, 1], outputRange: [1, 1, 0.25] }), transform: [
-        { translateX: flightProgress.interpolate({ inputRange: [0, 1], outputRange: [0, cardFlight.dx] }) },
-        { translateY: flightProgress.interpolate({ inputRange: [0, 1], outputRange: [0, cardFlight.dy] }) },
-        { scale: flightProgress.interpolate({ inputRange: [0, 1], outputRange: [0.82, 0.96] }) },
-        { rotate: flightProgress.interpolate({ inputRange: [0, 1], outputRange: ['-7deg', '3deg'] }) },
-      ] }]}><CardBack size="flight" /></Animated.View> : null}
-    </View>
+      {cardFlight ? <Animated.View testID="card-deal-flight" pointerEvents="none" style={[styles.flyingCard, { left: cardFlight.x, top: cardFlight.y, width: Math.min(48, cardFlight.width), height: Math.min(70, cardFlight.height), opacity: flightProgress.interpolate({ inputRange: [0, 0.82, 1], outputRange: [1, 1, 0.25] }), transform: [{ translateX: flightProgress.interpolate({ inputRange: [0, 1], outputRange: [0, cardFlight.dx] }) }, { translateY: flightProgress.interpolate({ inputRange: [0, 1], outputRange: [0, cardFlight.dy] }) }, { scale: flightProgress.interpolate({ inputRange: [0, 1], outputRange: [0.82, 0.96] }) }, { rotate: flightProgress.interpolate({ inputRange: [0, 1], outputRange: ['-7deg', '3deg'] }) }] }]}><ThemeCardBack theme={theme} width={34} /></Animated.View> : null}
+    </RoomBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#240826' },
-  tableWatermark: { position: 'absolute', right: -28, top: 92, zIndex: 0, color: '#fff', opacity: 0.035, fontSize: 250, lineHeight: 270, fontFamily: 'Georgia' },
-  backgroundPattern: { position: 'absolute', top: 0, bottom: 0, left: '50%', marginLeft: -140, width: '100%', maxWidth: 280, overflow: 'hidden', zIndex: 0, backgroundColor: '#2a0c30' },
-  patternDiamond: { position: 'absolute', top: 0, bottom: 0, width: '12.5%', borderRightWidth: 4, borderRightColor: '#240826', opacity: 0.35 },
-  content: { flexGrow: 1, width: '100%', maxWidth: 440, alignSelf: 'center', paddingHorizontal: 12, paddingTop: 14, paddingBottom: 8, gap: 7, zIndex: 1 },
-  tableHeader: { height: 39, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backButton: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: '#9e6c43', alignItems: 'center', justifyContent: 'center', backgroundColor: '#3b1220' },
-  backGlyph: { color: '#f2d98b', fontSize: 25, lineHeight: 28, marginTop: -3 },
-  headerTitle: { flex: 1, alignItems: 'center' },
-  eyebrow: { color: '#fff1e1', fontSize: 11, fontWeight: '900' },
-  roomLabel: { color: '#d4a99f', fontSize: 7, letterSpacing: 1, fontWeight: '800', marginTop: 2 },
-  livePill: { maxWidth: 88, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#55202b', borderColor: '#8f573d', borderWidth: 1, borderRadius: 18, paddingHorizontal: 7, paddingVertical: 5 },
-  coinIcon: { width: 13, height: 13, borderRadius: 7, backgroundColor: '#ffe17c', alignItems: 'center', justifyContent: 'center' },
-  coinGlyph: { color: '#f2c950', fontSize: 9, fontWeight: '900' },
-  liveText: { flexShrink: 1, color: '#fff0dc', fontSize: 8, fontWeight: '900' },
-  tableStage: { height: 370, position: 'relative', alignItems: 'center', justifyContent: 'center' },
-  tableSurface: { width: '78%', height: 280, borderRadius: 150, borderWidth: 8, borderColor: '#5a2a14', backgroundColor: '#145a3d', alignItems: 'center', justifyContent: 'center', gap: 9, shadowColor: '#08050b', shadowOpacity: 0.55, shadowRadius: 16, elevation: 7 },
-  cardStacks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  pileColumn: { alignItems: 'center', gap: 2 },
-  pileLabel: { color: '#ffe293', fontSize: 6, fontWeight: '900', letterSpacing: 0.7 },
-  drawPile: { width: 64, height: 92, alignItems: 'center', justifyContent: 'center' },
-  potLabel: { color: '#ffe293', backgroundColor: '#702532', overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, fontSize: 8, fontWeight: '900', letterSpacing: 0.4 },
-  cardStack: { width: 78, height: 98, alignItems: 'center', justifyContent: 'center' },
-  stackCardBack: { position: 'absolute', transform: [{ rotate: '-8deg' }], marginLeft: -10, marginTop: 4 },
-  stackCardFront: { position: 'absolute', transform: [{ rotate: '7deg' }], marginLeft: 6, marginTop: 1 },
-  topCard: { position: 'absolute', left: 6, top: 0, width: 64, height: 92, minHeight: 0, borderRadius: 9 },
-  flyingCard: { position: 'absolute', zIndex: 20, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 6, elevation: 10 },
-  penaltyBadge: { position: 'absolute', top: 4, right: -1, color: '#fff4dc', backgroundColor: '#d94a3f', overflow: 'hidden', paddingHorizontal: 5, paddingVertical: 3, borderRadius: 9, fontSize: 8, fontWeight: '900', zIndex: 4 },
-  banner: { color: '#fff1bf', fontWeight: '800', textAlign: 'center', fontSize: 8, maxWidth: '92%' },
-  tableDirection: { color: '#f3d89a', fontSize: 8, letterSpacing: 0.6, fontWeight: '900' },
-  seat: { position: 'absolute', width: 80, alignItems: 'center', marginLeft: -40, marginTop: -30, zIndex: 2 },
-  currentSeat: { zIndex: 3 },
-  avatar: { width: 42, height: 42, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#f6ecd6', elevation: 3 },
-  currentAvatar: { backgroundColor: '#ffd963', borderColor: '#fff0a1', borderWidth: 2 },
-  avatarText: { color: '#2b1430', fontSize: 15, fontWeight: '900' },
-  dot: { position: 'absolute', width: 8, height: 8, right: -2, top: -1, borderRadius: 5, borderWidth: 1, borderColor: '#4c1822' },
-  connected: { backgroundColor: '#91d683' },
-  disconnected: { backgroundColor: '#7d8883' },
-  cardCount: { position: 'absolute', right: -8, bottom: -4, color: '#2b1430', backgroundColor: '#f6ecd6', overflow: 'hidden', minWidth: 20, height: 20, borderRadius: 10, textAlign: 'center', fontSize: 12, fontWeight: '900', paddingTop: 2 },
-  seatName: { color: '#fff0dc', fontWeight: '900', fontSize: 11, marginTop: 3, maxWidth: 78, textAlign: 'center' },
-  seatHandCount: { color: '#ffd66b', fontSize: 9, lineHeight: 11, fontWeight: '900', textAlign: 'center' },
-  faceDownHand: { width: 58, height: 20, position: 'relative', marginTop: 1 },
-  faceDownCard: { position: 'absolute', top: 0 },
-  turnLabel: { color: '#ffe07c', backgroundColor: '#62202a', overflow: 'hidden', fontSize: 6, fontWeight: '900', marginTop: 1, paddingHorizontal: 4, paddingVertical: 2, borderRadius: 5 },
-  centerPanel: { alignItems: 'center', paddingHorizontal: 2, paddingTop: 1, paddingBottom: 2, gap: 4 },
-  timerTrack: { height: 4, backgroundColor: '#6a3a3c', borderRadius: 4, width: '100%', overflow: 'hidden' },
-  timerFill: { height: 4, backgroundColor: '#f2d56c' },
-  timerText: { color: '#fff0dc', fontSize: 8, fontWeight: '800' }, timeoutCount: { color: '#f0d38b', fontSize: 7, fontWeight: '800' },
-  spectator: { color: '#fff0bd', backgroundColor: '#652936', borderRadius: 12, padding: 14, textAlign: 'center' },
-  handBlock: { width: '100%', paddingTop: 5, alignItems: 'stretch', justifyContent: 'center' },
-  handTitle: { color: '#fff0dc', fontSize: 14, lineHeight: 18, fontWeight: '900', textAlign: 'center', marginBottom: 3 },
-  handInstruction: { color: '#f0d38b', fontSize: 10, lineHeight: 14, fontWeight: '700', textAlign: 'center', paddingHorizontal: 8, marginBottom: 2 },
-  handViewport: { width: '100%', minHeight: 112 },
-  hand: { flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'flex-start', gap: 0, justifyContent: 'center', flexGrow: 1, paddingHorizontal: 13, paddingTop: 14, paddingBottom: 8 },
-  handCard: { width: 70, minHeight: 100, height: 100, borderRadius: 10, flexShrink: 0, marginLeft: -26 },
-  bottomActions: { width: '100%', maxWidth: 440, alignSelf: 'center', minHeight: 64, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 16, backgroundColor: '#240826', zIndex: 1 },
-  action: { width: '46%', minHeight: 50, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, borderBottomWidth: 4, borderBottomColor: '#8a4a10' },
-  actionPressed: { transform: [{ scale: 0.965 }], opacity: 0.88 },
-  drawAction: { backgroundColor: '#f6ecd6' },
-  playAction: { backgroundColor: '#ffd66b' },
-  kadiAction: { backgroundColor: '#f5a623' },
-  actionText: { color: '#39131b', fontWeight: '900', fontSize: 12 },
-  clearAction: { minHeight: 23, justifyContent: 'center', paddingHorizontal: 12 },
-  clearText: { color: '#efcfaa', fontSize: 9, fontWeight: '800' },
-  disabled: { opacity: 0.45 },
-  error: { color: '#ffd7ce', backgroundColor: '#6d322c', padding: 10, borderRadius: 10, fontSize: 11 },
-  toast: { color: '#35121b', backgroundColor: '#f5dd9e', fontWeight: '700', padding: 8, borderRadius: 10, textAlign: 'center', fontSize: 10 },
-  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20, 3, 24, 0.76)' },
-  sheet: { maxHeight: '75%', marginHorizontal: 16, marginBottom: 14, backgroundColor: '#fff0d2', borderRadius: 24, borderColor: '#f4d9a5', borderWidth: 1, padding: 16, gap: 8 },
-  sheetTitle: { color: '#32152d', fontFamily: 'Georgia', fontWeight: '900', fontSize: 19, marginBottom: 0 },
-  suitGrid: { flexDirection: 'row', justifyContent: 'space-between', gap: 7 },
-  suitTile: { flex: 1, minHeight: 60, backgroundColor: '#f0e3c9', borderWidth: 2, borderColor: '#eadcc1', borderRadius: 13, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  suitTileSelected: { borderColor: '#f68c27', backgroundColor: '#f6dfba' },
-  suitTilePressed: { opacity: 0.78 },
-  suitGlyph: { color: '#32152d', fontSize: 21, fontWeight: '900' },
-  suitRed: { color: '#c9484a' },
-  suitName: { color: '#4c3a48', fontSize: 8, fontWeight: '800' },
-  sheetButton: { minHeight: 44, backgroundColor: '#f0e3c9', borderRadius: 12, padding: 12, alignItems: 'center', justifyContent: 'center' },
-  sheetConfirm: { minHeight: 44, backgroundColor: '#f88923', borderBottomWidth: 3, borderBottomColor: '#bd5715', borderRadius: 13 },
-  sheetConfirmText: { color: '#35152c', fontWeight: '900', fontSize: 12 },
-  cancelButton: { minHeight: 42, backgroundColor: '#f0e3c9', borderRadius: 12, padding: 12, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  leaveDialog: { margin: 18, marginBottom: 28, padding: 20, gap: 12, backgroundColor: '#fff0d2', borderColor: '#f4d9a5', borderWidth: 1, borderRadius: 20 },
-  leaveTitle: { color: '#32152d', fontFamily: 'Georgia', fontSize: 18, fontWeight: '900' },
-  leaveCopy: { color: '#5d4758', lineHeight: 20 },
-  confirmLeaveButton: { minHeight: 44, borderRadius: 13, borderBottomWidth: 3, borderBottomColor: '#bd5715', backgroundColor: '#f88923', alignItems: 'center', justifyContent: 'center' },
-  cancelLeaveButton: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  cancelLeaveText: { color: '#654560', fontWeight: '900', textAlign: 'center' },
+  screen: { flex: 1, maxWidth: 430, width: '100%', alignSelf: 'center' },
+  content: { flexGrow: 1, width: '100%', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 8 },
+  tableHeader: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  backButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: '#ffd66b', alignItems: 'center', justifyContent: 'center' },
+  backGlyph: { color: '#ffd66b', fontSize: 30, lineHeight: 34, marginTop: -4 },
+  headerTitle: { flex: 1, alignItems: 'center' }, eyebrow: { color: '#ffd66b', fontSize: 18, fontWeight: '900', letterSpacing: 1 }, roomLabel: { color: '#f0cfd2', fontSize: 11, letterSpacing: 1, fontWeight: '800', marginTop: 1 },
+  livePill: { maxWidth: 100, minHeight: 36, justifyContent: 'center', borderRadius: 20, borderWidth: 1, borderColor: '#ffd66b66', backgroundColor: '#ffffff1a', paddingHorizontal: 10 }, liveText: { color: '#fff0dc', fontSize: 12, fontWeight: '900' },
+  tableStage: { height: 350, position: 'relative', alignItems: 'center', justifyContent: 'center', width: '100%' },
+  tableSurface: { width: '91%', height: 248, position: 'absolute', left: '4.5%', top: '15%' },
+  cardStacks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20 }, pileColumn: { alignItems: 'center', gap: 5 }, pileLabel: { color: '#ffe293', fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
+  drawPile: { width: 62, height: 88, alignItems: 'center', justifyContent: 'center' }, cardStack: { width: 65, height: 94, alignItems: 'center', justifyContent: 'center' },
+  topCard: { position: 'absolute', left: 9, top: 1, width: 48, height: 68, minHeight: 0, borderRadius: 7 },
+  potLabel: { color: '#ffe293', backgroundColor: '#702532', overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 15, fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
+  penaltyBadge: { position: 'absolute', top: '20%', right: '20%', color: '#fff4dc', backgroundColor: '#d94a3f', overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 12, fontSize: 14, fontWeight: '900', zIndex: 4 },
+  banner: { color: '#fff1bf', fontWeight: '800', textAlign: 'center', fontSize: 11, maxWidth: '90%' }, tableDirection: { color: '#f3d89a', fontSize: 10, letterSpacing: 0.7, fontWeight: '900' },
+  seat: { position: 'absolute', width: 80, alignItems: 'center', marginLeft: -40, marginTop: -30, zIndex: 2 }, currentSeat: { zIndex: 3 }, avatarRing: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }, currentAvatar: { borderWidth: 2, borderColor: '#ffd66b', borderRadius: 25 }, dot: { position: 'absolute', width: 10, height: 10, right: -1, top: 0, borderRadius: 5, borderWidth: 1, borderColor: '#4c1822' }, connected: { backgroundColor: '#91d683' }, disconnected: { backgroundColor: '#7d8883' },
+  cardCount: { position: 'absolute', right: -7, bottom: -1, color: '#2b1430', backgroundColor: '#f6ecd6', overflow: 'hidden', minWidth: 21, height: 21, borderRadius: 11, textAlign: 'center', fontSize: 12, fontWeight: '900', paddingTop: 2 }, seatName: { color: '#fff0dc', fontWeight: '900', fontSize: 12, marginTop: 3, maxWidth: 78, textAlign: 'center' }, seatHandCount: { color: '#ffd66b', fontSize: 10, lineHeight: 12, fontWeight: '900', textAlign: 'center' }, faceDownHand: { width: 58, height: 22, position: 'relative', marginTop: 2 }, faceDownCard: { position: 'absolute', top: 0, width: 13, height: 19, overflow: 'hidden' }, turnLabel: { color: '#2b1430', backgroundColor: '#ffd66b', overflow: 'hidden', fontSize: 9, fontWeight: '900', marginTop: 2, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 },
+  centerPanel: { alignItems: 'center', paddingHorizontal: 2, gap: 5 }, timerTrack: { height: 5, backgroundColor: '#6a3a3c', borderRadius: 4, width: '100%', overflow: 'hidden' }, timerFill: { height: 5, backgroundColor: '#f2d56c' }, timerText: { color: '#fff0dc', fontSize: 12, fontWeight: '800' }, timeoutCount: { color: '#f0d38b', fontSize: 10, fontWeight: '800' },
+  spectator: { color: '#fff0bd', backgroundColor: '#652936', borderRadius: 12, padding: 14, textAlign: 'center' }, handBlock: { width: '100%', paddingTop: 6, alignItems: 'stretch', justifyContent: 'center' }, handTitle: { color: '#fff0dc', fontSize: 18, lineHeight: 24, fontWeight: '900', textAlign: 'center', marginBottom: 3 }, handInstruction: { color: '#f0d38b', fontSize: 12, lineHeight: 17, fontWeight: '700', textAlign: 'center', paddingHorizontal: 8, marginBottom: 2 }, handViewport: { width: '100%', minHeight: 112 }, hand: { flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'flex-start', gap: 0, justifyContent: 'center', flexGrow: 1, paddingHorizontal: 13, paddingTop: 14, paddingBottom: 8 }, handCard: { width: 55, height: 79, minHeight: 79, borderRadius: 9, flexShrink: 0, marginLeft: -18 },
+  bottomActions: { width: '100%', maxWidth: 430, alignSelf: 'center', minHeight: 70, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, backgroundColor: '#240826' }, action: { width: '46%', minHeight: 50, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, borderBottomWidth: 4, borderBottomColor: '#8a4a10' }, actionPressed: { transform: [{ scale: 0.965 }], opacity: 0.88 }, drawAction: { backgroundColor: '#f6ecd6' }, playAction: { backgroundColor: '#ffd66b' }, kadiAction: { backgroundColor: '#f5a623' }, actionText: { color: '#39131b', fontWeight: '900', fontSize: 14 }, clearAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }, clearText: { color: '#efcfaa', fontSize: 12, fontWeight: '800' }, disabled: { opacity: 0.45 },
+  error: { color: '#ffd7ce', backgroundColor: '#6d322c', padding: 10, borderRadius: 10, fontSize: 12 }, toast: { color: '#35121b', backgroundColor: '#f5dd9e', fontWeight: '700', padding: 10, borderRadius: 10, textAlign: 'center', fontSize: 12 },
+  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 30, justifyContent: 'center', alignItems: 'center', padding: 18 }, scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(20,3,24,0.78)' }, sheet: { width: '100%', maxWidth: 394, maxHeight: '82%', marginTop: 'auto', marginBottom: 8, backgroundColor: '#fff0d2', borderRadius: 24, borderColor: '#f4d9a5', borderWidth: 1, padding: 18, gap: 9 }, dialog: { width: '100%', maxWidth: 394, backgroundColor: '#fff0d2', borderColor: '#f4d9a5', borderWidth: 1, borderRadius: 22, padding: 20, gap: 12 }, sheetTitle: { color: '#32152d', fontFamily: 'Georgia', fontWeight: '900', fontSize: 22, marginBottom: 2 }, suitGrid: { flexDirection: 'row', justifyContent: 'space-between', gap: 7 }, suitTile: { flex: 1, minHeight: 64, backgroundColor: '#f0e3c9', borderWidth: 2, borderColor: '#eadcc1', borderRadius: 13, alignItems: 'center', justifyContent: 'center', gap: 2 }, suitTileSelected: { borderColor: '#f68c27', backgroundColor: '#f6dfba' }, suitTilePressed: { opacity: 0.78 }, suitGlyph: { color: '#32152d', fontSize: 25, fontWeight: '900' }, suitRed: { color: '#c9484a' }, suitName: { color: '#4c3a48', fontSize: 10, fontWeight: '800' }, sheetButton: { minHeight: 48, backgroundColor: '#f0e3c9', borderRadius: 12, padding: 12, alignItems: 'center', justifyContent: 'center' }, sheetConfirm: { minHeight: 48, backgroundColor: '#f88923', borderBottomWidth: 3, borderBottomColor: '#bd5715', borderRadius: 13 }, sheetConfirmText: { color: '#35152c', fontWeight: '900', fontSize: 14 }, cancelButton: { minHeight: 44, backgroundColor: '#f0e3c9', borderRadius: 12, padding: 12, alignItems: 'center', justifyContent: 'center', marginTop: 2 }, leaveCopy: { color: '#5d4758', lineHeight: 21, fontSize: 14 }, confirmLeaveButton: { minHeight: 48, borderRadius: 13, borderBottomWidth: 3, borderBottomColor: '#bd5715', backgroundColor: '#f88923', alignItems: 'center', justifyContent: 'center' }, cancelLeaveButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, cancelLeaveText: { color: '#654560', fontWeight: '900', textAlign: 'center', fontSize: 14 },
+  flyingCard: { position: 'absolute', zIndex: 20, alignItems: 'center', justifyContent: 'center' },
 });

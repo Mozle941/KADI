@@ -3,6 +3,7 @@ import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { applyAction, createGame, legalCardIds, viewFor, type Action, type Event, type GameState, type PlayItem } from '@street/engine';
 import { createBot, type Bot, type Level } from '@street/bots';
 import { GameTable } from '../components/GameTable';
+import { AppFrame, OutlineButton, PrimaryButton, ScreenBackground, ScreenHeader } from '../components/design';
 import type { GameStatePayload, RoomState } from '../protocol';
 import { clearOfflineSave, loadOfflineSave, saveOfflineSave, type OfflineSave } from './persistence';
 import { createRandomStream, type RandomStream } from './random';
@@ -204,55 +205,61 @@ export function OfflinePlay({ userId, onExit }: { userId: string; onExit: () => 
     return () => clearTimeout(timer);
   }, [session]);
 
-  if (loadingSave) return <View style={styles.setup}><Text style={styles.copy}>Checking this device for a saved game…</Text></View>;
-  if (!session || !room) return <ScrollView contentContainerStyle={styles.setup}>
-    <Pressable onPress={showSavedGame ? () => setShowSavedGame(false) : exitOffline}><Text style={styles.back}>‹  Back</Text></Pressable>
-    <Text style={styles.kicker}>OFFLINE · PLAY ANYTIME</Text><Text style={styles.title}>{showSavedGame ? 'Saved practice' : 'Choose your table'}</Text>
-    <Text style={styles.setupCopy}>{showSavedGame ? 'Your saved game stays on this device.' : 'Practice progress stays on this device and can be resumed later. These games do not earn coins.'}</Text>
-    {showSavedGame && savedGame ? <View style={styles.card}>
-      <Text style={styles.cardTitle}>Saved {savedGame.level.toLowerCase()} game</Text>
-      <Text style={styles.copy}>{savedGame.botCount} {savedGame.botCount === 1 ? 'bot' : 'bots'} · {savedGame.actionLog.length} actions played · saved {new Date(savedGame.savedAt).toLocaleString()}</Text>
-      <Pressable accessibilityRole="button" onPress={resume} style={styles.button}><Text style={styles.buttonText}>Resume game</Text></Pressable>
-      <Pressable accessibilityRole="button" onPress={() => { void clearOfflineSave(); setSavedGame(null); setShowSavedGame(false); setNotice('Saved game deleted.'); }} style={styles.secondaryButton}><Text style={styles.secondaryText}>Delete saved game</Text></Pressable>
-    </View> : null}
-    {!showSavedGame ? <>
-    {savedGame ? <Pressable accessibilityRole="button" onPress={() => setShowSavedGame(true)} style={styles.secondaryButton}><Text style={styles.secondaryText}>Open saved practice</Text></Pressable> : null}
-    <Text style={styles.kicker}>START A NEW PRACTICE GAME</Text>
-    {PRESETS.map((preset) => <View key={preset.level} style={styles.card}>
-      <Text style={styles.cardTitle}>{preset.title}</Text><Text style={styles.copy}>{preset.bots} {preset.bots === 1 ? 'bot' : 'bots'} · {preset.cards} cards dealt · potential award {preset.reward} (server verification required)</Text>
-      <Pressable accessibilityRole="button" onPress={() => start(preset)} style={styles.button}><Text style={styles.buttonText}>Start practice · no reward</Text></Pressable>
-    </View>)}
-    </> : null}
-    <Text style={styles.foot}>{notice}</Text>
-  </ScrollView>;
+  if (loadingSave) return <AppFrame><ScreenBackground theme="casino" style={styles.background}><View style={styles.loading}><Text style={styles.copy}>Checking this device for a saved game…</Text></View></ScreenBackground></AppFrame>;
+  if (!session || !room) return <AppFrame><ScreenBackground theme="casino" style={styles.background}>
+    <ScrollView contentContainerStyle={styles.setup} keyboardShouldPersistTaps="handled">
+      <ScreenHeader title={showSavedGame ? 'Saved practice' : 'Offline practice'} onBack={showSavedGame ? () => setShowSavedGame(false) : exitOffline} />
+      <Text style={styles.kicker}>PLAY ANYTIME</Text>
+      <Text style={styles.title}>{showSavedGame ? 'Continue where you left off' : 'Choose your table'}</Text>
+      <Text style={styles.setupCopy}>{showSavedGame ? 'Your saved game stays on this device.' : 'Practice progress stays on this device and can be resumed later. These games do not earn coins.'}</Text>
+      {showSavedGame && savedGame ? <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Saved {savedGame.level.toLowerCase()} game</Text>
+        <Text style={styles.copy}>{savedGame.botCount} {savedGame.botCount === 1 ? 'bot' : 'bots'} · {savedGame.actionLog.length} actions played · saved {new Date(savedGame.savedAt).toLocaleString()}</Text>
+        <PrimaryButton label="Resume game" onPress={resume}>Resume game</PrimaryButton>
+        <OutlineButton label="Delete saved game" onPress={() => { void clearOfflineSave(); setSavedGame(null); setShowSavedGame(false); setNotice('Saved game deleted.'); }}>Delete saved game</OutlineButton>
+      </View> : null}
+      {!showSavedGame ? <>
+        {savedGame ? <OutlineButton label="Open saved practice" onPress={() => setShowSavedGame(true)}>Open saved practice</OutlineButton> : null}
+        <Text style={styles.kicker}>START A NEW PRACTICE GAME</Text>
+        {PRESETS.map((preset) => <View key={preset.level} style={styles.preset}>
+          <View style={styles.presetHeading}><Text style={styles.presetTitle}>{preset.title}</Text><Text style={styles.level}>{preset.level}</Text></View>
+          <Text style={styles.copy}>{preset.bots} {preset.bots === 1 ? 'bot' : 'bots'} · {preset.cards} cards dealt · potential award {preset.reward} (server verification required)</Text>
+          <PrimaryButton label={`Start ${preset.title} practice, no reward`} onPress={() => start(preset)}>Start practice · no reward</PrimaryButton>
+        </View>)}
+      </> : null}
+      <Text accessibilityLiveRegion="polite" style={styles.foot}>{notice}</Text>
+    </ScrollView>
+  </ScreenBackground></AppFrame>;
 
   const view = viewFor(session.state, 0);
   const game: GameStatePayload = { ...view, legalCardIds: session.state.current === 0 ? legalCardIds(session.state, 0) : [] };
-  return <View style={styles.gameRoot}>
-    <View style={styles.practiceTag}><Text style={styles.practiceText}>{notice}</Text><Pressable accessibilityRole="button" accessibilityLabel="Back to practice" onPress={returnToSetup}><Text style={styles.exit}>‹ Back</Text></Pressable></View>
+  return <AppFrame><ScreenBackground theme="casino" style={styles.gameRoot}>
+    <View style={styles.practiceTag}><Text numberOfLines={2} style={styles.practiceText}>{notice}</Text><Pressable accessibilityRole="button" accessibilityLabel="Back to practice" onPress={returnToSetup} style={styles.exitButton}><Text style={styles.exit}>‹  Back to practice</Text></Pressable></View>
     <GameTable game={game} room={room} userId="offline-human" events={session.events} connected busy={false} error={null} offline onLeave={returnToSetup}
       onPlay={(items) => applyHuman({ type: 'PLAY', items })} onDraw={() => applyHuman({ type: 'DRAW' })} onKadi={() => applyHuman({ type: 'CALL_KADI' })} />
-    {session.state.phase === 'FINISHED' ? <View style={styles.gameOver}><Text style={styles.cardTitle}>{session.state.winnerSeat === 0 ? 'You win · practice' : 'Practice complete'}</Text><Text style={styles.copy}>No coins are credited in this demo.</Text><Pressable accessibilityRole="button" style={styles.button} onPress={() => { setSession(null); setNotice('Practice complete.'); }}><Text style={styles.buttonText}>Choose another game</Text></Pressable></View> : null}
-  </View>;
+    {session.state.phase === 'FINISHED' ? <View style={styles.gameOver}><Text style={styles.sectionTitle}>{session.state.winnerSeat === 0 ? 'You win · practice' : 'Practice complete'}</Text><Text style={styles.copy}>No coins are credited in this demo.</Text><PrimaryButton label="Choose another game" onPress={() => { setSession(null); setNotice('Practice complete.'); }}>Choose another game</PrimaryButton></View> : null}
+  </ScreenBackground></AppFrame>;
 }
 
 const styles = StyleSheet.create({
-  setup: { flexGrow: 1, backgroundColor: '#240826', paddingTop: 54, paddingHorizontal: 22, paddingBottom: 28, gap: 14, justifyContent: 'center' },
-  back: { color: '#ffd66b', fontWeight: '800', paddingVertical: 8 },
-  kicker: { color: '#ffd66b', fontSize: 11, fontWeight: '900', letterSpacing: 2, marginTop: 18 },
-  title: { color: '#ffd66b', fontFamily: 'Georgia', fontSize: 30, fontWeight: '900' },
-  copy: { color: '#5d4758', lineHeight: 21 },
-  setupCopy: { color: '#e2c9df', lineHeight: 21 },
-  card: { backgroundColor: '#f6ecd6', borderRadius: 18, borderWidth: 1, borderColor: '#e5d1ad', padding: 17, gap: 12, elevation: 4 },
-  cardTitle: { color: '#2b1430', fontFamily: 'Georgia', fontSize: 19, fontWeight: '900' },
-  button: { minHeight: 54, borderRadius: 16, borderBottomWidth: 4, borderBottomColor: '#8a4a10', backgroundColor: '#ffd66b', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  buttonText: { color: '#2b1430', fontWeight: '900' },
-  secondaryButton: { minHeight: 48, borderRadius: 14, backgroundColor: 'transparent', borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#c9a9c6', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  secondaryText: { color: '#f6ecd6', fontWeight: '800' },
-  foot: { color: '#d2b7d0', fontSize: 12 },
-  gameRoot: { flex: 1, backgroundColor: '#240826' },
-  practiceTag: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, backgroundColor: '#351039' },
-  practiceText: { color: '#f0d38b', fontSize: 11, fontWeight: '800' },
-  exit: { color: '#f6ecd6', fontWeight: '800', padding: 8 },
-  gameOver: { position: 'absolute', left: 18, right: 18, top: '35%', padding: 22, gap: 12, backgroundColor: '#fff0d2', borderWidth: 1, borderColor: '#f4d9a5', borderRadius: 18 },
+  background: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  setup: { flexGrow: 1, width: '100%', maxWidth: 460, alignSelf: 'center', paddingBottom: 24, gap: 16 },
+  kicker: { color: '#ffd66b', fontSize: 11, fontWeight: '900', letterSpacing: 1.8, marginTop: 4 },
+  title: { color: '#f6ecd6', fontSize: 29, lineHeight: 35, fontWeight: '900' },
+  copy: { color: '#f0cfd2', lineHeight: 21 },
+  setupCopy: { color: '#d8a9b0', lineHeight: 22, fontSize: 15 },
+  section: { gap: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: 'rgba(216,169,176,0.35)', paddingVertical: 18 },
+  sectionTitle: { color: '#ffd66b', fontSize: 21, fontWeight: '900' },
+  preset: { gap: 12, borderTopWidth: 1, borderColor: 'rgba(216,169,176,0.35)', paddingTop: 16 },
+  presetHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  presetTitle: { color: '#f6ecd6', fontSize: 20, fontWeight: '900' },
+  level: { color: '#d8a9b0', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  foot: { minHeight: 22, color: '#d8a9b0', fontSize: 12 },
+  gameRoot: { flex: 1, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
+  practiceTag: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(216,169,176,0.3)', backgroundColor: 'rgba(29,5,11,0.72)' },
+  practiceText: { flex: 1, color: '#f0d38b', fontSize: 12, fontWeight: '800' },
+  exitButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  exit: { color: '#f6ecd6', fontWeight: '800' },
+  gameOver: { position: 'absolute', left: 18, right: 18, top: '35%', padding: 22, gap: 14, backgroundColor: '#1d050b', borderWidth: 1, borderColor: '#ffd66b', borderRadius: 18 },
 });

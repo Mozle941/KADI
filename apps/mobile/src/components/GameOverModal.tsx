@@ -1,5 +1,6 @@
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { OutlineButton, PrimaryButton, themeTokens, type ThemeKey } from './design';
 
 type Props = {
   visible: boolean;
@@ -11,33 +12,139 @@ type Props = {
   isHost: boolean;
   onPlayAgain: () => void;
   onLeave: () => void;
+  theme?: ThemeKey;
 };
 
-export function GameOverModal({ visible, winnerName, pot, settlement, balance, isWinner = false, isHost, onPlayAgain, onLeave }: Props) {
+export function GameOverModal({
+  visible,
+  winnerName,
+  pot,
+  settlement,
+  balance,
+  isWinner = false,
+  isHost,
+  onPlayAgain,
+  onLeave,
+  theme = 'casino',
+}: Props): React.JSX.Element | null {
+  const colors = themeTokens[theme];
+
+  if (!visible) return null;
+
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onLeave}>
-      <View style={styles.backdrop}>
-        <View accessibilityViewIsModal style={styles.dialog}>
-          <Text style={styles.eyebrow}>NIKO KADI · GAME OVER</Text>
-          <Text accessibilityRole="header" style={styles.winner}>{isWinner ? 'You won!' : `${winnerName} wins`}</Text>
-          {isWinner ? <Text style={styles.line}>Niko Kadi called. The table is yours.</Text> : null}
-          <View style={styles.resultRow}><View style={styles.resultTile}><Text style={styles.resultLabel}>COINS</Text><Text style={styles.resultValue}>+{pot.toLocaleString()}</Text></View><View style={styles.resultTile}><Text style={styles.resultLabel}>POT</Text><Text style={styles.resultValue}>{pot.toLocaleString()}</Text></View></View>
-          <Text style={styles.line}>{settlement === 'DONE' ? 'Paid' : 'Payout pending'}</Text>
-          <Text style={styles.balance}>Your balance: {balance.toLocaleString()} coins</Text>
-          {isHost || isWinner ? <Pressable accessibilityRole="button" style={styles.primary} onPress={onPlayAgain}><Text style={styles.primaryText}>Play again</Text></Pressable> : <Text style={styles.waiting}>Waiting for host</Text>}
-          <Pressable accessibilityRole="button" style={styles.secondary} onPress={onLeave}><Text style={styles.secondaryText}>Leave room</Text></Pressable>
+    <View style={styles.overlay}>
+      <View accessibilityViewIsModal style={[styles.screen, { backgroundColor: colors.backgroundDeep }]}>
+        <View pointerEvents="none" style={[styles.glow, { backgroundColor: colors.background }]} />
+        <Text accessibilityElementsHidden style={[styles.watermark, { color: colors.foreground }]}>♠</Text>
+
+        <View style={styles.content}>
+          <Text style={[styles.eyebrow, { color: colors.mutedText }]}>NIKO KADI  ·  FINAL RESULT</Text>
+          <Text accessibilityRole="header" style={[styles.heading, { color: colors.accent }]}>
+            {isWinner ? 'You won!' : `${winnerName} wins`}
+          </Text>
+          <Text style={[styles.message, { color: colors.foreground }]}>
+            {isWinner ? 'Niko Kadi called. The table is yours.' : 'The hand is over.'}
+          </Text>
+
+          <View style={styles.spacer} />
+          <View style={styles.metrics}>
+            <View style={[styles.metric, { borderColor: colors.border }]}>
+              <Text style={[styles.metricLabel, { color: colors.mutedText }]}>COINS</Text>
+              <Text style={[styles.metricValue, { color: colors.accent }]}>+{pot.toLocaleString()}</Text>
+            </View>
+            <View style={[styles.metric, { borderColor: colors.border }]}>
+              <Text style={[styles.metricLabel, { color: colors.mutedText }]}>POT</Text>
+              <Text style={[styles.metricValue, { color: colors.accent }]}>{pot.toLocaleString()}</Text>
+            </View>
+          </View>
+          <Text style={[styles.settlement, { color: colors.foreground }]}>
+            {settlement === 'DONE' ? 'Payout complete' : 'Payout pending'}
+          </Text>
+          <Text style={[styles.balance, { color: colors.mutedText }]}>Your balance · {balance.toLocaleString()} coins</Text>
+
+          <View style={styles.actions}>
+            {isHost || isWinner ? (
+              <PrimaryButton label="Play again" onPress={onPlayAgain} style={styles.button} />
+            ) : (
+              <Text style={[styles.waiting, { color: colors.mutedText }]}>Waiting for host to start again</Text>
+            )}
+            <OutlineButton label="Leave room" onPress={onLeave} style={styles.button} />
+          </View>
         </View>
       </View>
-    </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(18, 3, 24, 0.78)', alignItems: 'center', justifyContent: 'center', padding: 22 },
-  dialog: { width: '100%', maxWidth: 420, borderRadius: 26, backgroundColor: '#f6ecd6', borderWidth: 1, borderColor: '#ffd66b', padding: 24, gap: 14, alignItems: 'center', elevation: 12 },
-  eyebrow: { color: '#8a4a10', fontSize: 11, letterSpacing: 2, fontWeight: '900' }, winner: { color: '#2b1430', fontFamily: 'Georgia', fontSize: 30, fontWeight: '900', textAlign: 'center' },
-  line: { color: '#5a3a52', fontSize: 14, textAlign: 'center' }, balance: { color: '#8a4a10', fontWeight: '900', marginBottom: 8 },
-  resultRow: { width: '100%', flexDirection: 'row', gap: 8 }, resultTile: { flex: 1, backgroundColor: '#fff9eb', borderRadius: 14, padding: 12, alignItems: 'center', gap: 4, borderWidth: 1, borderColor: '#e1cfad' }, resultLabel: { color: '#7d6975', fontSize: 9, fontWeight: '900', letterSpacing: 1.4 }, resultValue: { color: '#8a4a10', fontSize: 20, fontFamily: 'Georgia', fontWeight: '900' },
-  primary: { minHeight: 56, width: '100%', borderRadius: 16, borderBottomWidth: 4, borderBottomColor: '#8a4a10', backgroundColor: '#ffd66b', justifyContent: 'center', alignItems: 'center' }, primaryText: { color: '#2b1430', fontWeight: '900', fontSize: 16 },
-  secondary: { minHeight: 52, width: '100%', borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#9b7b94', justifyContent: 'center', alignItems: 'center' }, secondaryText: { color: '#2b1430', fontWeight: '800' }, waiting: { color: '#8a4a10', fontWeight: '700' },
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 100,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  screen: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    maxWidth: 430,
+    alignSelf: 'center',
+    overflow: 'hidden',
+  },
+  glow: {
+    position: 'absolute',
+    width: '150%',
+    height: '70%',
+    top: -180,
+    alignSelf: 'center',
+    borderRadius: 500,
+    opacity: 0.48,
+  },
+  watermark: {
+    position: 'absolute',
+    right: -32,
+    top: '18%',
+    fontSize: 270,
+    lineHeight: 300,
+    opacity: 0.055,
+  },
+  content: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 430,
+    alignSelf: 'center',
+    paddingHorizontal: 28,
+    paddingTop: 42,
+    paddingBottom: 28,
+    alignItems: 'center',
+  },
+  eyebrow: { fontSize: 11, fontWeight: '900', letterSpacing: 2.2, textAlign: 'center' },
+  heading: { marginTop: 22, fontSize: 42, lineHeight: 48, fontWeight: '900', textAlign: 'center' },
+  message: { marginTop: 8, fontSize: 15, lineHeight: 22, textAlign: 'center' },
+  spacer: { flex: 1, minHeight: 36 },
+  metrics: { width: '100%', flexDirection: 'row', gap: 10 },
+  metric: {
+    flex: 1,
+    minHeight: 92,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 7,
+    borderWidth: 1,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+  },
+  metricLabel: { fontSize: 10, fontWeight: '900', letterSpacing: 1.8 },
+  metricValue: { fontSize: 25, fontWeight: '900' },
+  settlement: { marginTop: 18, fontSize: 14, fontWeight: '800', textAlign: 'center' },
+  balance: { marginTop: 6, fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  actions: { width: '100%', gap: 12, marginTop: 28 },
+  button: { width: '100%' },
+  waiting: { minHeight: 56, textAlign: 'center', textAlignVertical: 'center', fontWeight: '800' },
 });

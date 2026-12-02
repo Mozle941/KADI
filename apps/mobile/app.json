@@ -9,7 +9,8 @@
     "userInterfaceStyle": "light",
     "plugins": [
       "expo-router",
-      "expo-audio"
+      "expo-audio",
+      "expo-font"
     ],
     "ios": {
       "bundleIdentifier": "OWNER_PLACEHOLDER_IOS_BUNDLE_IDENTIFIER",

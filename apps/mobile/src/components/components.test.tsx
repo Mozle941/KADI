@@ -44,11 +44,11 @@ describe('GameTable', () => {
     for (let seat = 0; seat < count; seat += 1) expect(screen.getByTestId(`seat-${seat}`)).toBeTruthy();
   });
 
-  it('renders the reference table title and confirms before leaving a live game', () => {
+  it('renders the reference table state and confirms before leaving a live game', () => {
     const data = fixture(2);
     const onLeave = jest.fn();
     render(<GameTable game={data.game} room={data.room} userId="user-0" events={[]} connected busy={false} error={null} onPlay={noop} onDraw={noop} onKadi={noop} onLeave={onLeave} />);
-    expect(screen.getByText('High Rollers')).toBeTruthy();
+    expect(screen.getByText('ROOM ABC234')).toBeTruthy();
     expect(screen.getByText('Your turn  ·  12s')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Back'));
     expect(onLeave).not.toHaveBeenCalled();
@@ -267,6 +267,25 @@ describe('GameTable', () => {
   });
 });
 
+describe('New table flow', () => {
+  it('uses prototype segments and buy-in stepper while submitting the existing room config', () => {
+    const onCreate = jest.fn();
+    render(<HomeScreen profile={{ userId: 'user-0', displayName: 'Casino', balance: 1000, activeRoomCode: null }} balance={1000} error={null} busy={false} onOpenProfile={jest.fn()} onCreate={onCreate} onJoin={jest.fn()} />);
+    fireEvent.press(screen.getByRole('button', { name: '＋ New table' }));
+
+    expect(screen.getByRole('radio', { name: '3 cards' }).props.accessibilityState.selected).toBe(true);
+    expect(screen.getByRole('radio', { name: 'Draw cap 6' }).props.accessibilityState.selected).toBe(true);
+    fireEvent.press(screen.getByRole('radio', { name: '4 cards' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Draw cap 8' }));
+    fireEvent.press(screen.getByRole('button', { name: '+' }));
+    fireEvent.press(screen.getAllByRole('button', { name: 'Horse stables' }).at(-1)!);
+    expect(screen.getByText('2,800')).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Create and wait' }));
+    expect(onCreate).toHaveBeenCalledWith({ maxPlayers: 7, cardsPerPlayer: 4, drawCap: 8, buyIn: 400 }, 'ranch');
+  });
+});
+
 describe('RoomLobbyScreen', () => {
   it('shows every open seat and explains that rules are visible before joining', () => {
     const { room } = fixture(2);
@@ -274,7 +293,7 @@ describe('RoomLobbyScreen', () => {
     room.phase = 'LOBBY';
     render(<RoomLobbyScreen room={room} userId="user-0" error={null} busy={false} onStart={jest.fn()} onLeave={jest.fn()} />);
     expect(screen.getByText('Players see these rules before joining.')).toBeTruthy();
-    expect(screen.getAllByText('Open')).toHaveLength(2);
+    expect(screen.getAllByText('Open seat')).toHaveLength(2);
     expect(screen.getByLabelText('Open seat 3')).toBeTruthy();
     expect(screen.getByLabelText('Open seat 4')).toBeTruthy();
   });
@@ -302,13 +321,13 @@ describe('sound settings', () => {
 });
 
 describe('GameOverModal', () => {
-  it.each([{ settlement: 'DONE' as const, text: 'Paid' }, { settlement: 'PENDING' as const, text: 'Payout pending' }])('renders $text settlement', ({ settlement, text }) => {
+  it.each([{ settlement: 'DONE' as const, text: 'Payout complete' }, { settlement: 'PENDING' as const, text: 'Payout pending' }])('renders $text settlement', ({ settlement, text }) => {
     render(<GameOverModal visible winnerName="Player 1" pot={600} settlement={settlement} balance={800} isHost onPlayAgain={jest.fn()} onLeave={jest.fn()} />);
     expect(screen.getByText('Player 1 wins')).toBeTruthy();
     expect(screen.getByText('POT')).toBeTruthy();
     expect(screen.getByText('600')).toBeTruthy();
     expect(screen.getByText(text)).toBeTruthy();
-    expect(screen.getByText('Your balance: 800 coins')).toBeTruthy();
+    expect(screen.getByText(/Your balance · 800 coins/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Play again' })).toBeTruthy();
   });
 
@@ -332,7 +351,7 @@ describe('preview email account flow', () => {
   it('creates an account through the demo verification code', () => {
     const onSubmit = jest.fn();
     render(<SignInScreen onSubmit={onSubmit} error={null} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Join the table' }));
+    fireEvent.press(screen.getByText('Join the table'));
     fireEvent.changeText(screen.getByLabelText('Username'), 'Amina');
     fireEvent.changeText(screen.getByLabelText('Email'), 'amina@example.com');
     fireEvent.changeText(screen.getByLabelText('Password'), 'longpass123');
@@ -344,10 +363,10 @@ describe('preview email account flow', () => {
 
   it('shows a password-reset confirmation without claiming to send email', () => {
     render(<SignInScreen onSubmit={jest.fn()} error={null} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Welcome back · Sign in' }));
+    fireEvent.press(screen.getByText('Sign in'));
     fireEvent.changeText(screen.getByLabelText('Email'), 'player@example.com');
     fireEvent.press(screen.getByText('Forgot password?'));
-    fireEvent.press(screen.getByRole('button', { name: 'Send reset link' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Preview reset flow' }));
     expect(screen.getByText(/This preview does not send email/)).toBeTruthy();
   });
 });

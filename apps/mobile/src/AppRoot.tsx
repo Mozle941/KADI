@@ -12,6 +12,7 @@ import { GameOverModal } from './components/GameOverModal';
 import { GameTable } from './components/GameTable';
 import { HomeScreen, ProfileScreen, RoomLobbyScreen, SignInScreen } from './components/FlowScreens';
 import { OfflinePlay } from './offline/OfflinePlay';
+import { AppFrame, type ThemeKey } from './components/design';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 const auth = new DevTokenAuth();
@@ -27,10 +28,11 @@ function isUnsupportedGameOver(payload: GameOverPayload): boolean {
   return payload.winnerUserId === null || payload.settlement === 'REFUNDED';
 }
 
-export default function AppRoot() {
+function AppContents() {
   const [hasToken, setHasToken] = useState(false);
   const [demoMode, setDemoMode] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
+  const [theme, setTheme] = useState<ThemeKey>('casino');
   const [me, setMe] = useState<MeResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -248,19 +250,23 @@ export default function AppRoot() {
     const winnerName = room.members.find((member) => member.userId === gameOver?.winnerUserId)?.displayName ?? 'A player';
     const settlement = gameOver?.settlement === 'DONE' ? 'DONE' : 'PENDING';
     return <>
-      <GameTable game={game} room={room} userId={me.userId} events={events} connected={connected && foreground} busy={busy} error={currentError?.message ?? null}
+      <GameTable game={game} room={room} userId={me.userId} events={events} connected={connected && foreground} busy={busy} error={currentError?.message ?? null} theme={theme}
         onPlay={onPlay} onDraw={onDraw} onKadi={onKadi} onLeave={() => { void leaveRoom(); }} />
-      {gameOver ? <GameOverModal visible winnerName={winnerName} pot={gameOver.pot} settlement={settlement} balance={balanceValue ?? me.balance} isWinner={gameOver.winnerUserId === me.userId} isHost={room.hostId === me.userId} onPlayAgain={() => { void startGame(); }} onLeave={() => { void leaveRoom(); }} /> : null}
+      {gameOver ? <GameOverModal visible winnerName={winnerName} pot={gameOver.pot} settlement={settlement} balance={balanceValue ?? me.balance} isWinner={gameOver.winnerUserId === me.userId} isHost={room.hostId === me.userId} theme={theme} onPlayAgain={() => { void startGame(); }} onLeave={() => { void leaveRoom(); }} /> : null}
       <StatusBar style="light" />
     </>;
   }
-  if (me && room) return <><RoomLobbyScreen room={room} userId={me.userId} error={currentError?.message ?? null} busy={busy} onStart={() => { void startGame(); }} onLeave={() => { void leaveRoom(); }} /><StatusBar style="light" /></>;
+  if (me && room) return <><RoomLobbyScreen room={room} userId={me.userId} error={currentError?.message ?? null} busy={busy} theme={theme} onStart={() => { void startGame(); }} onLeave={() => { void leaveRoom(); }} /><StatusBar style="light" /></>;
   if (me?.activeRoomCode) return <View style={styles.loading}>{currentError ? <><Text accessibilityRole="alert" style={styles.loadingText}>{currentError.message}</Text><Pressable accessibilityRole="button" onPress={() => { socketRef.current?.disconnect(); socketRef.current?.connect(); }}><Text style={styles.signOut}>Retry room sync</Text></Pressable></> : <><ActivityIndicator color="#e9c77b" /><Text style={styles.loadingText}>Rejoining room {me.activeRoomCode}…</Text></>}</View>;
   if (me) return <>
-    <HomeScreen profile={me} balance={balanceValue ?? me.balance} error={currentError?.message ?? null} busy={busy} onOpenProfile={() => { setProfileError(null); setEditingProfile(true); }} onCreate={(config) => { void createRoom(config); }} onJoin={(code) => { void joinRoom(code); }} onPlayOffline={() => setOfflineMode(true)} />
+    <HomeScreen profile={me} balance={balanceValue ?? me.balance} error={currentError?.message ?? null} busy={busy} theme={theme} onThemeChange={setTheme} onOpenProfile={() => { setProfileError(null); setEditingProfile(true); }} onCreate={(config, selectedTheme) => { setTheme(selectedTheme); void createRoom(config); }} onJoin={(code) => { void joinRoom(code); }} onPlayOffline={() => setOfflineMode(true)} />
     <StatusBar style="light" />
   </>;
   return <View style={styles.loading}><Text style={styles.loadingText}>{currentError?.message ?? 'Something went wrong. Try again.'}</Text><Text onPress={() => void auth.signOut()} style={styles.signOut}>Return to sign-in</Text></View>;
+}
+
+export default function AppRoot(): React.JSX.Element {
+  return <AppFrame><AppContents /></AppFrame>;
 }
 
 const styles = StyleSheet.create({
