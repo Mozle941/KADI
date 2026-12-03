@@ -55,7 +55,7 @@ services:
     command: ["node", "server.js"]
     volumes:
       - ./tests/e2e/jwks-stub:/stub:ro
-      - ./node_modules:/stub/node_modules:ro
+      - ./node_modules:/node_modules:ro
     environment:
       PORT: 8080
     healthcheck:
