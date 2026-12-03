@@ -16,7 +16,7 @@ export async function roomWithBots(context: E2EContext, count: number): Promise<
 }
 export async function startGame(context: E2EContext, sockets: TestSocket[]): Promise<void> {
   const result = await context.start(sockets[0]!);
-  expect(result, `seed=${context.seed} start`).toMatchObject({ ok: true });
+  expect(result, `seed=${context.seed} start result=${JSON.stringify(result)}`).toMatchObject({ ok: true });
 }
 export async function balanceSnapshot(context: E2EContext, users: string[]): Promise<Record<string, number>> {
   return Object.fromEntries(await Promise.all(users.map(async (id) => [id, await context.wallet.getBalance(id)] as const)));

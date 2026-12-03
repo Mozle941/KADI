@@ -5,7 +5,7 @@ it('07: one underfunded user receives INSUFFICIENT_FUNDS and balances do not cha
   const c = await setupE2E({ initialBalance: 0 });
   try {
     const { sockets, users } = await roomWithBots(c, 2);
-    await c.wallet.grant({ userId: users[0]!, amount: 1_000, idempotencyKey: `fund-${c.seed}` });
+    await c.wallet.grant({ userId: users[0]!, amount: 1_000, idempotencyKey: `fund-${users[0]}` });
     const before = await Promise.all(users.map((id) => c.wallet.getBalance(id)));
     const result = await c.start(sockets[0]!);
     expect(result, `seed=${c.seed}`).toMatchObject({ ok: false, error: { code: 'INSUFFICIENT_FUNDS', userIds: [users[1]] } });

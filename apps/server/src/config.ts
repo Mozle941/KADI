@@ -59,13 +59,18 @@ export async function runMigrations(pool: Pool, migrationsDirectory: string): Pr
   const filenames = (await readdir(migrationsDirectory)).filter((name) => /^\d+_[\w-]+\.sql$/.test(name)).sort((a, b) => a.localeCompare(b));
   const client = await pool.connect();
   const applied: string[] = [];
+  let lockAcquired = false;
   try {
+    // Serialize even the first creation of schema_migrations. Locking only
+    // inside the per-migration transactions still lets first-start callers
+    // race while PostgreSQL creates the tracking table's catalog type.
+    await client.query('SELECT pg_advisory_lock(hashtext($1))', ['street-engine-migrations']);
+    lockAcquired = true;
     await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');
     for (const filename of filenames) {
       const sql = await readFile(join(migrationsDirectory, filename), 'utf8');
       await client.query('BEGIN');
       try {
-        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['street-engine-migrations']);
         const existing = await client.query<{ filename: string }>('SELECT filename FROM schema_migrations WHERE filename = $1', [filename]);
         if (existing.rows.length === 0) {
           await client.query(sql);
@@ -79,7 +84,11 @@ export async function runMigrations(pool: Pool, migrationsDirectory: string): Pr
       }
     }
   } finally {
-    client.release();
+    try {
+      if (lockAcquired) await client.query('SELECT pg_advisory_unlock(hashtext($1))', ['street-engine-migrations']);
+    } finally {
+      client.release();
+    }
   }
   return applied;
 }

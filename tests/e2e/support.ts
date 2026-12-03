@@ -1,7 +1,6 @@
 import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Pool } from 'pg';
 import { io as connect, type Socket } from 'socket.io-client';
@@ -9,6 +8,7 @@ import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import { afterEach, expect } from 'vitest';
 import { createServer, type Scheduler, type StreetServer } from '../../apps/server/src/server.js';
 import { createJwtVerifier } from '../../apps/server/src/auth.js';
+import { runMigrations } from '../../apps/server/src/config.js';
 import { MemoryRoomStore } from '../../apps/server/src/memory-store.js';
 import { InMemoryUserStore, PostgresUserStore } from '../../apps/server/src/users.js';
 import { InMemoryWallet, PostgresWallet, type WalletService } from '../../apps/server/src/wallet/index.js';
@@ -126,6 +126,7 @@ export function aceParameters(card: Card, state: GameStatePayload, rng: () => nu
 }
 export async function setupE2E(options: { initialBalance?: number } = {}): Promise<E2EContext> {
   const seed = seedFromEnv();
+  const runId = randomUUID();
   const rng = seededRandom(seed);
   const scheduler = new FakeScheduler();
   let currentTime = 1_000;
@@ -134,10 +135,8 @@ export async function setupE2E(options: { initialBalance?: number } = {}): Promi
   let wallet: WalletService = new InMemoryWallet(options.initialBalance ?? 1_000);
   let userStore: UserStore = new InMemoryUserStore();
   if (pgPool) {
-    for (const migration of ['001_wallet.sql', '002_users.sql']) {
-      await pgPool.query(await readFile(join(process.cwd(), 'apps/server/migrations', migration), 'utf8'));
-    }
-    wallet = new PostgresWallet(pgPool);
+    await runMigrations(pgPool, join(process.cwd(), 'apps/server/migrations'));
+    wallet = new PostgresWallet(pgPool, options.initialBalance ?? 1_000);
     userStore = new PostgresUserStore(pgPool);
   }
   const { publicKey, privateKey } = await generateKeyPair('RS256');
@@ -155,7 +154,7 @@ export async function setupE2E(options: { initialBalance?: number } = {}): Promi
   const server = createServer({
     auth: createJwtVerifier({ jwksUrl: new URL(`http://127.0.0.1:${jwksAddress.port}/jwks`), issuer, audience }),
     store, wallet, userStore, rng, now: () => currentTime, scheduler,
-    idGenerator: (() => { let game = 0; return () => `e2e-${seed}-${++game}`; })(),
+    idGenerator: (() => { let game = 0; return () => `e2e-${seed}-${runId}-${++game}`; })(),
   });
   await server.listen(0);
   const address = server.httpServer.address();
@@ -343,16 +342,22 @@ export function assertHiddenPayloads(context: E2EContext, handByUser: Map<string
   }
 }
 export async function assertGameFinished(context: E2EContext, record: RoomRecord, before: Record<string, number>, userIds: string[]): Promise<void> {
-  const game = record.game;
+  let settledRecord = record;
+  for (let attempt = 0; attempt < 200 && settledRecord.settlement !== 'DONE'; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    settledRecord = await context.record(userIds[0]!);
+  }
+  expect(settledRecord.settlement, `seed=${context.seed} settlement complete`).toBe('DONE');
+  const game = settledRecord.game;
   expect(game, `seed=${context.seed} missing game state`).not.toBeNull();
   expect(game!.phase, `seed=${context.seed} game did not finish`).toBe('FINISHED');
   expect(game!.winnerSeat, `seed=${context.seed} winner seat must exist`).not.toBeNull();
   expect(userIds).toContain(game!.players[game!.winnerSeat!]!.id);
-  expect(record.pot).toBe(200 * userIds.length);
+  expect(settledRecord.pot).toBe(200 * userIds.length);
   const beforeTotal = userIds.reduce((total, userId) => total + before[userId]!, 0);
   const balances = await Promise.all(userIds.map((userId) => context.wallet.getBalance(userId)));
   for (const userId of userIds) {
-    const expected = before[userId]! + (game!.players[game!.winnerSeat!]!.id === userId ? record.pot! - 200 : -200);
+    const expected = before[userId]! + (game!.players[game!.winnerSeat!]!.id === userId ? settledRecord.pot! - 200 : -200);
     expect(await context.wallet.getBalance(userId), `seed=${context.seed} balance for ${userId}`).toBe(expected);
   }
   expect(balances.reduce((total, balance) => total + balance, 0), `seed=${context.seed} coin conservation`).toBe(beforeTotal);

@@ -9,7 +9,7 @@ COPY tsconfig.json ./
 COPY apps/server/src apps/server/src
 COPY apps/server/migrations apps/server/migrations
 COPY packages/engine/src packages/engine/src
-RUN ./node_modules/.bin/tsc --noEmit false --declaration false --outDir /compiled --rootDir . --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --esModuleInterop apps/server/src/main.ts apps/server/src/wallet/pg-types.d.ts
+RUN ./node_modules/.bin/tsc --noEmit false --declaration false --outDir /compiled --rootDir . --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --esModuleInterop apps/server/src/main.ts apps/server/src/wallet/pg-types.d.ts packages/engine/src/index.ts
 
 FROM node:20-slim AS production-dependencies
 WORKDIR /app
