@@ -39,3 +39,10 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## UI Design Lock
+
+- Treat `design-reference/` and `docs/design-system.md` as the sole visual source of truth for this redesign. Do not introduce visual elements, effects, ornaments, or card-back details that are not visible in those references or explicitly approved by the user.
+- Keep visual values centralized in `src/components/design/theme.ts`. UI components must use `designTokens` or `themeTokens` for colors, typography, spacing, dimensions, radii, borders, and shadows; do not add literal hex/RGB/HSL or named color values in screen/component code.
+- Preserve existing screens, navigation, accessibility labels, gameplay callbacks, state behavior, networking, authentication, rules, and scoring when making presentation-only changes. Screens without a reference equivalent must reuse the documented reference vocabulary and remain listed as derived screens.
+- Check changes at phone-sized viewports. Run the mobile typecheck and test suite before committing UI work; inspect screenshots for collisions, clipped text, and unreachable controls.
