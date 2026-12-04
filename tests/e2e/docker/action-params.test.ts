@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Card } from '@street/engine';
 import type { GameStatePayload } from '../../../apps/server/src/types.js';
-import { parameters } from './action-params.js';
+import { canFinish, parameters } from './action-params.js';
 
 const aceSpades: Card = { id: 'AS', rank: 'A', suit: 'S', color: 'B' };
 const fourHearts: Card = { id: '4H', rank: '4', suit: 'H', color: 'R' };
@@ -23,4 +23,10 @@ it('chooses a held normal card for Ace of Spades, even when a request is active'
 
 it('does not offer Ace of Spades when the hand has no requestable normal card', () => {
   expect(parameters(aceSpades, state([aceSpades, kingDiamonds]), () => 0)).toBeNull();
+});
+
+it('allows a one-card finish only after Kadi and only with a normal card', () => {
+  expect(canFinish(fourHearts, true)).toBe(true);
+  expect(canFinish(fourHearts, false)).toBe(false);
+  expect(canFinish(kingDiamonds, true)).toBe(false);
 });

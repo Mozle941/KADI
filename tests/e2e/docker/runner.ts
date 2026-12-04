@@ -2,7 +2,7 @@ import { execFile as execFileCallback } from 'node:child_process';
 import { promisify } from 'node:util';
 import { io, type Socket } from 'socket.io-client';
 import type { GameStatePayload, RoomRecord, ServerEventPayloads } from '../../../apps/server/src/types.js';
-import { parameters } from './action-params.js';
+import { canFinish, parameters } from './action-params.js';
 
 const execFile = promisify(execFileCallback);
 const root = new URL('../../../', import.meta.url).pathname.replace(/\/$/, '');
@@ -122,7 +122,8 @@ async function playOne(clients: Socket[]): Promise<void> {
   const own = state.players.find((candidate) => candidate.seat === state.current);
   assert(own, 'Current player view missing');
   let result: Ack;
-  if (state.legalCardIds.length === 0) result = await ack(actor, 'game:draw');
+  const soleCardCannotFinish = own.hand.length === 1 && !canFinish(own.hand[0]!, player.kadiCalled);
+  if (state.legalCardIds.length === 0 || soleCardCannotFinish) result = await ack(actor, 'game:draw');
   else {
     const candidates = [...state.legalCardIds].sort(() => Math.random() - 0.5);
     let lastUnspecified: Ack | null = null;

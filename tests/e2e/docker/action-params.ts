@@ -2,7 +2,11 @@ import type { Card, Suit } from '@street/engine';
 import type { GameStatePayload } from '../../../apps/server/src/types.js';
 
 const suits: Suit[] = ['H', 'D', 'S', 'C'];
-const requestableRanks = new Set(['4', '5', '6', '7', '9', '10']);
+const normalRanks = new Set(['4', '5', '6', '7', '9', '10']);
+
+export function canFinish(card: Card, kadiCalled: boolean): boolean {
+  return kadiCalled && normalRanks.has(card.rank);
+}
 
 function choose<T>(values: readonly T[], random: () => number): T | null {
   if (values.length === 0) return null;
@@ -13,7 +17,7 @@ export function parameters(card: Card, state: GameStatePayload, random: () => nu
   if (card.rank !== 'A') return {};
   if (card.suit === 'S') {
     const ownHand = state.players.find((player) => player.seat === state.current)?.hand ?? [];
-    const requestable = ownHand.filter((held) => held.id !== card.id && requestableRanks.has(held.rank) && held.suit !== null);
+    const requestable = ownHand.filter((held) => held.id !== card.id && normalRanks.has(held.rank) && held.suit !== null);
     const requested = choose(requestable, random);
     return requested ? { request: { suit: requested.suit!, rank: requested.rank } } : null;
   }
