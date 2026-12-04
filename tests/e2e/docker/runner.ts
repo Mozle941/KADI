@@ -2,7 +2,7 @@ import { execFile as execFileCallback } from 'node:child_process';
 import { promisify } from 'node:util';
 import { io, type Socket } from 'socket.io-client';
 import type { GameStatePayload, RoomRecord, ServerEventPayloads } from '../../../apps/server/src/types.js';
-import type { Card, Suit } from '@street/engine';
+import { parameters } from './action-params.js';
 
 const execFile = promisify(execFileCallback);
 const root = new URL('../../../', import.meta.url).pathname.replace(/\/$/, '');
@@ -13,7 +13,6 @@ const buyIn = 200;
 const timeoutMs = 15_000;
 const sockets: Socket[] = [];
 const userBySocket = new WeakMap<Socket, string>();
-const suits: Suit[] = ['H', 'D', 'S', 'C'];
 
 type Ack = { ok: true; data?: unknown } | { ok: false; error: { code: string; message: string; userIds?: string[] } };
 type RoomState = ServerEventPayloads['room:state'];
@@ -112,21 +111,6 @@ async function sync(client: Socket): Promise<GameStatePayload> {
   const state = waitEvent<GameStatePayload>(client, 'game:state');
   await emitOk(client, 'game:sync');
   return state;
-}
-function choose<T>(values: readonly T[]): T {
-  assert(values.length > 0, 'Cannot choose from an empty list');
-  return values[Math.floor(Math.random() * values.length)]!;
-}
-function parameters(card: Card, state: GameStatePayload): Record<string, unknown> | null {
-  if (card.rank !== 'A') return {};
-  if (card.suit === 'S') {
-    if (state.requirement.kind === 'REQUEST') return null;
-    const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-    return { request: { suit: choose(suits), rank: choose(ranks) } };
-  }
-  if (state.pending?.kind === 'DRAW') return {};
-  if (state.requirement.kind === 'REQUEST') return { cancelPart: state.requirement.suit !== null ? 'SUIT' : 'RANK' };
-  return { chosenSuit: choose(suits) };
 }
 async function playOne(clients: Socket[]): Promise<void> {
   const room = await persistedRoomForUsers(clients.map((client) => userBySocket.get(client)!));
