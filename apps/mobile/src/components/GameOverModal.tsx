@@ -32,11 +32,8 @@ export function GameOverModal({
   if (!visible) return null;
 
   return (
-    <View style={styles.overlay}>
-      <View accessibilityViewIsModal style={[styles.screen, { backgroundColor: colors.backgroundDeep }]}>
-        <View pointerEvents="none" style={[styles.glow, { backgroundColor: colors.background }]} />
-        <Text accessibilityElementsHidden style={[styles.watermark, { color: colors.foreground }]}>♠</Text>
-
+      <View style={styles.overlay}>
+        <View accessibilityViewIsModal style={[styles.screen, { backgroundColor: colors.backgroundDeep }]}>
         <View style={styles.content}>
           <Text style={[styles.eyebrow, { color: colors.mutedText }]}>NIKO KADI  ·  FINAL RESULT</Text>
           <Text accessibilityRole="header" style={[styles.heading, { color: colors.accent }]}>
@@ -99,23 +96,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     overflow: 'hidden',
   },
-  glow: {
-    position: 'absolute',
-    width: '150%',
-    height: '70%',
-    top: -180,
-    alignSelf: 'center',
-    borderRadius: 500,
-    opacity: 0.48,
-  },
-  watermark: {
-    position: 'absolute',
-    right: -sp.xxlarge,
-    top: '18%',
-    fontSize: ty.size.hero * 6,
-    lineHeight: ty.lineHeight.display * 7.5,
-    opacity: 0.055,
-  },
   content: {
     flex: 1,
     width: '100%',
@@ -137,9 +117,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: sp.xsmall,
-    borderWidth: b.hairline,
+    borderWidth: b.standard,
+    borderColor: c.gold,
     borderRadius: r.medium,
-    backgroundColor: withAlpha(c.white, '12'),
+    backgroundColor: c.panel,
+    ...designTokens.shadow.panel,
   },
   metricLabel: { fontFamily: ty.family.display, fontSize: ty.size.micro, fontWeight: ty.weight.black, letterSpacing: ty.tracking.label },
   metricValue: { fontFamily: ty.family.display, fontSize: ty.size.title, fontWeight: ty.weight.black },

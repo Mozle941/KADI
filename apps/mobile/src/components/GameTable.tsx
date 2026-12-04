@@ -9,7 +9,7 @@ import { toggleSelection } from '../logic/selection';
 import { CardFace, CardTile } from './CardTile';
 import { ConnectionOverlay } from './ConnectionOverlay';
 import { playUiSound } from '../lib/uiSound';
-import { Avatar, EllipseTable, RoomBackground, ThemeCardBack, type ThemeKey } from './design';
+import { Avatar, EllipseTable, RoomBackground, ThemeCardBack, themeTokens, type ThemeKey } from './design';
 import { designTokens, withAlpha } from './design/theme';
 
 const SUITS: Suit[] = ['H', 'D', 'S', 'C'];
@@ -71,6 +71,7 @@ function initials(name: string): string {
 }
 
 export function GameTable({ game, room, userId, events, connected, busy, error, now = Date.now, onPlay, onDraw, onKadi, offline = false, onLeave, theme = 'casino' }: Props) {
+  const tableTheme = themeTokens[theme];
   const ownSeat = room.members.find((member) => member.userId === userId)?.seat ?? null;
   const ownName = room.members.find((member) => member.userId === userId)?.displayName ?? 'Player';
   const ownPlayer = ownSeat === null ? undefined : game.players.find((player) => player.seat === ownSeat);
@@ -266,31 +267,31 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
   return (
     <RoomBackground theme={theme} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.tableHeader}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={!onLeave} onPress={() => setConfirmLeave(true)} style={styles.backButton}><Text style={styles.backGlyph}>‹</Text></Pressable>
+        <View style={[styles.tableHeader, { backgroundColor: tableTheme.environmentColor, borderBottomColor: tableTheme.border }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={!onLeave} onPress={() => setConfirmLeave(true)} style={[styles.backButton, { borderColor: tableTheme.border }]}><Text style={[styles.backGlyph, { color: tableTheme.accentLight }]}>‹</Text></Pressable>
           <View style={styles.headerTitle}><Text style={styles.eyebrow}>NIKO KADI</Text><Text style={styles.roomLabel}>ROOM {room.code}</Text></View>
-          <View style={styles.livePill}><Text numberOfLines={1} style={styles.liveText}>{ownName}</Text></View>
+          <View style={[styles.livePill, { backgroundColor: tableTheme.backgroundDeep, borderColor: tableTheme.border }]}><Text numberOfLines={1} style={[styles.liveText, { color: tableTheme.primaryText }]}>{ownName}</Text></View>
         </View>
         <View style={styles.tableStage} accessibilityLabel="Players">
           <EllipseTable theme={theme} style={styles.tableSurface}>
-            <Text style={styles.potLabel}>●  POT  {pot.toLocaleString()}</Text>
+            <Text style={[styles.potLabel, { color: tableTheme.accentLight, backgroundColor: tableTheme.backgroundDeep, borderColor: tableTheme.border }]}>●  POT  {pot.toLocaleString()}</Text>
             <View style={styles.cardStacks}>
               <View style={styles.pileColumn}>
                 <View ref={drawPileRef} collapsable={false} accessibilityLabel={`Draw pile, ${game.drawPileCount} cards`} style={styles.drawPile}>
                   <ThemeCardBack theme={theme} width={48} />
                   <ThemeCardBack theme={theme} width={48} />
-                </View><Text style={styles.pileLabel}>DRAW · {game.drawPileCount}</Text>
+                </View><Text style={[styles.pileLabel, { color: tableTheme.primaryText }]}>DRAW · {game.drawPileCount}</Text>
               </View>
               <View style={styles.pileColumn}>
                 <View style={styles.cardStack} accessibilityLabel={`Discard pile, ${game.discardCount} cards, top ${topCardLabel}`}>
                   <ThemeCardBack theme={theme} width={48} /><ThemeCardBack theme={theme} width={48} />
                   <CardFace card={game.topCard} width={48} style={styles.topCard} />
-                </View><Text style={styles.pileLabel}>DISCARD · {game.discardCount}</Text>
+                </View><Text style={[styles.pileLabel, { color: tableTheme.primaryText }]}>DISCARD · {game.discardCount}</Text>
               </View>
             </View>
             {game.pending?.kind === 'DRAW' ? <Text style={styles.penaltyBadge}>+{game.pending.total}</Text> : null}
-            {texts.map((text) => <Text key={text} style={styles.banner}>{text}</Text>)}
-            <Text style={styles.tableDirection}>{game.direction === 1 ? 'PLAY GOES LEFT' : 'PLAY REVERSED'}</Text>
+            {texts.map((text) => <Text key={text} style={[styles.banner, { color: tableTheme.accentLight }]}>{text}</Text>)}
+            <Text style={[styles.tableDirection, { color: tableTheme.accent }]}>{game.direction === 1 ? 'PLAY GOES LEFT' : 'PLAY REVERSED'}</Text>
           </EllipseTable>
           {game.players.map((player) => {
             const member = room.members.find((item) => item.seat === player.seat);
@@ -309,13 +310,13 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
           })}
         </View>
         <View style={styles.centerPanel}>
-          {!offline ? <View accessibilityLabel="Turn countdown" style={styles.timerTrack}><View style={[styles.timerFill, { width: `${timerFraction * 100}%` }]} /></View> : null}
-          <Text style={styles.timerText}>{offline ? isTurn ? 'Your turn · offline' : `${turnName} · offline` : isTurn && deadlineRemaining === 0 ? 'Time’s up · waiting for table' : isTurn ? `Your turn  ·  ${Math.ceil(deadlineRemaining / 1_000)}s` : `${turnName}'s turn  ·  ${Math.ceil(deadlineRemaining / 1_000)}s`}</Text>
-          {isTurn && ownPlayer && ownPlayer.timeouts > 0 ? <Text style={styles.timeoutCount}>{ownPlayer.timeouts} of 3 timeouts</Text> : null}
+          {!offline ? <View accessibilityLabel="Turn countdown" style={[styles.timerTrack, { backgroundColor: tableTheme.backgroundDeep }]}><View style={[styles.timerFill, { width: `${timerFraction * 100}%`, backgroundColor: tableTheme.accent }]} /></View> : null}
+          <Text style={[styles.timerText, { color: tableTheme.primaryText }]}>{offline ? isTurn ? 'Your turn · offline' : `${turnName} · offline` : isTurn && deadlineRemaining === 0 ? 'Time’s up · waiting for table' : isTurn ? `Your turn  ·  ${Math.ceil(deadlineRemaining / 1_000)}s` : `${turnName}'s turn  ·  ${Math.ceil(deadlineRemaining / 1_000)}s`}</Text>
+          {isTurn && ownPlayer && ownPlayer.timeouts > 0 ? <Text style={[styles.timeoutCount, { color: tableTheme.accentLight }]}>{ownPlayer.timeouts} of 3 timeouts</Text> : null}
         </View>
         {spectator ? <Text accessibilityRole="alert" style={styles.spectator}>{spectatorMessage}</Text> : <View style={styles.handBlock}>
-          <Text style={styles.handTitle}>Your hand · {hand.length} {hand.length === 1 ? 'card' : 'cards'}</Text>
-          {isTurn ? <Text accessibilityLiveRegion="polite" style={styles.handInstruction}>{handInstruction}</Text> : null}
+          <Text style={[styles.handTitle, { color: tableTheme.primaryText }]}>Your hand · {hand.length} {hand.length === 1 ? 'card' : 'cards'}</Text>
+          {isTurn ? <Text accessibilityLiveRegion="polite" style={[styles.handInstruction, { color: tableTheme.mutedText }]}>{handInstruction}</Text> : null}
           <View collapsable={false} style={styles.handViewport}><ScrollView testID="player-hand-scroll" horizontal showsHorizontalScrollIndicator keyboardShouldPersistTaps="handled" accessibilityLabel={`Your hand, ${hand.length} ${hand.length === 1 ? 'card' : 'cards'}`} accessibilityHint="Scroll horizontally to see every card in your hand." contentContainerStyle={styles.hand}>
             {hand.map((card, index) => { const selectedIndex = selection.findIndex((item) => item.id === card.id); const dimmed = selection.length === 0 && !legalIds.includes(card.id); return <CardTile key={card.id} card={card} selectedIndex={selectedIndex} dimmed={dimmed} disabled={!selectable(card)} onPress={() => tapCard(card)} width={55} style={[styles.handCard, { zIndex: selectedIndex >= 0 ? 4 : index }]} />; })}
           </ScrollView></View>
@@ -323,7 +324,7 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         {toasts.map((toast, index) => <Text key={`${toast}-${index}`} accessibilityRole="alert" style={styles.toast}>{toast}</Text>)}
       </ScrollView>
-      {!spectator ? <View style={styles.bottomActions}>
+      {!spectator ? <View style={[styles.bottomActions, { backgroundColor: tableTheme.environmentColor, borderTopColor: tableTheme.border }]}>
         {selection.length > 0 ? <Pressable accessibilityRole="button" disabled={!canAct} onPress={startPlay} style={({ pressed }) => [styles.action, styles.playAction, !canAct && styles.disabled, pressed && styles.actionPressed]}><Text style={styles.actionText}>{game.pending?.kind === 'ANSWER' ? `Answer (${selection.length})` : `Play (${selection.length})`}</Text></Pressable> : null}
         <Pressable accessibilityRole="button" accessibilityHint={game.pending?.kind === 'ANSWER' ? 'Draw 1 instead of answering the question.' : 'Draw cards instead of playing a card.'} disabled={!canAct || !drawIsAvailable} onPress={() => void drawCard()} style={({ pressed }) => [styles.action, styles.drawAction, (!canAct || !drawIsAvailable) && styles.disabled, pressed && styles.actionPressed]}><Text style={styles.actionText}>{drawLabel(game.pending)}</Text></Pressable>
         {game.phase === 'PLAYING' && ownPlayer?.status === 'ACTIVE' ? <Pressable accessibilityRole="button" disabled={!connected || busy || kadiCooldown} onPress={() => void callKadi()} style={({ pressed }) => [styles.action, styles.kadiAction, (!connected || busy || kadiCooldown) && styles.disabled, pressed && styles.actionPressed]}><Text style={styles.actionText}>Niko Kadi</Text></Pressable> : null}
@@ -331,20 +332,20 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
       </View> : null}
       {sheet !== null || confirmLeave || confirmDangerousDraw ? <View style={styles.overlay}>
         <View pointerEvents="none" style={styles.scrim} />
-        {sheet !== null ? <Animated.View testID="parameter-sheet" style={[styles.sheet, { opacity: sheetProgress, transform: [{ translateY: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) }, { scale: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [0.98, 1] }) }] }]}>
-          <Text style={styles.sheetTitle}>{sheet.plan.kind === 'chooseCancelPart' ? 'Choose what to cancel' : sheet.chosenSuit ? 'Choose a rank' : 'Choose a suit'}</Text>
+        {sheet !== null ? <Animated.View testID="parameter-sheet" style={[styles.sheet, { backgroundColor: colors.panel, borderColor: colors.gold }, { opacity: sheetProgress, transform: [{ translateY: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) }, { scale: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [0.98, 1] }) }] }]}>
+          <Text style={[styles.sheetTitle, { color: colors.white }]}>{sheet.plan.kind === 'chooseCancelPart' ? 'Choose what to cancel' : sheet.chosenSuit ? 'Choose a rank' : 'Choose a suit'}</Text>
           {sheet.plan.kind === 'chooseCancelPart' ? sheet.plan.parts.map((part) => <Pressable key={part} accessibilityRole="button" style={styles.sheetButton} onPress={() => chooseCancel(part)}><Text style={styles.actionText}>Cancel {part.toLowerCase()}</Text></Pressable>) : null}
           {sheet.plan.kind === 'chooseSuit' ? <View style={styles.suitGrid}>{SUITS.map((suit) => <Animated.View key={suit} style={{ flex: 1, transform: [{ scale: suitScales[suit] }] }}><Pressable accessibilityRole="button" accessibilityLabel={`${suitNames[suit]} ${suitSymbols[suit]}`} accessibilityState={{ selected: sheet.chosenSuit === suit }} style={({ pressed }) => [styles.suitTile, sheet.chosenSuit === suit && styles.suitTileSelected, pressed && styles.suitTilePressed]} onPress={() => chooseSuit(suit)}><Text style={[styles.suitGlyph, (suit === 'H' || suit === 'D') && styles.suitRed]}>{suitSymbols[suit]}</Text><Text style={styles.suitName}>{suitNames[suit]}</Text></Pressable></Animated.View>)}</View> : null}
           {sheet.plan.kind === 'chooseRequest' && !sheet.chosenSuit ? <View style={styles.suitGrid}>{sheet.plan.suits.map((suit) => <Animated.View key={suit} style={{ flex: 1, transform: [{ scale: suitScales[suit] }] }}><Pressable accessibilityRole="button" accessibilityLabel={`${suitNames[suit]} ${suitSymbols[suit]}`} accessibilityState={{ selected: sheet.chosenSuit === suit }} style={({ pressed }) => [styles.suitTile, sheet.chosenSuit === suit && styles.suitTileSelected, pressed && styles.suitTilePressed]} onPress={() => chooseSuit(suit)}><Text style={[styles.suitGlyph, (suit === 'H' || suit === 'D') && styles.suitRed]}>{suitSymbols[suit]}</Text><Text style={styles.suitName}>{suitNames[suit]}</Text></Pressable></Animated.View>)}</View> : null}
           {sheet.plan.kind === 'chooseSuit' ? <Pressable accessibilityRole="button" disabled={!sheet.chosenSuit || busy} style={[styles.sheetButton, styles.sheetConfirm, (!sheet.chosenSuit || busy) && styles.disabled]} onPress={() => { if (sheet.chosenSuit) void doPlay({ chosenSuit: sheet.chosenSuit }); }}><Text style={styles.sheetConfirmText}>Confirm suit</Text></Pressable> : null}
           {sheet.plan.kind === 'chooseRequest' && sheet.chosenSuit ? RANKS.filter((rank) => NORMAL_RANKS.includes(rank) && hand.some((card) => card.id !== sheet.card.id && card.suit === sheet.chosenSuit && card.rank === rank)).map((rank) => <Pressable key={rank} accessibilityRole="button" style={styles.sheetButton} onPress={() => chooseRank(rank)}><Text style={styles.actionText}>{rank}</Text></Pressable>) : null}
-          <Pressable accessibilityRole="button" style={styles.cancelButton} onPress={() => setSheet(null)}><Text style={styles.cancelLeaveText}>Cancel</Text></Pressable>
-        </Animated.View> : confirmLeave ? <View style={styles.dialog}>
-          <Text style={styles.sheetTitle}>{offline ? 'Back to practice?' : 'Leave this table?'}</Text><Text style={styles.leaveCopy}>{offline ? 'Your practice progress will be saved, and you can resume it later.' : 'Leaving during a game forfeits your seat and your current game stake.'}</Text>
-          <Pressable accessibilityRole="button" style={styles.confirmLeaveButton} onPress={() => { setConfirmLeave(false); onLeave?.(); }}><Text style={styles.actionText}>{offline ? 'Back to practice' : 'Leave game'}</Text></Pressable><Pressable accessibilityRole="button" style={styles.cancelLeaveButton} onPress={() => setConfirmLeave(false)}><Text style={styles.cancelLeaveText}>{offline ? 'Stay in game' : 'Stay at table'}</Text></Pressable>
-        </View> : <View style={styles.dialog}>
-          <Text style={styles.sheetTitle}>Drawing will eliminate you</Text><Text style={styles.leaveCopy}>Drawing {drawCount} {drawCount === 1 ? 'card' : 'cards'} would take your hand from {ownPlayer?.handCount ?? 0} to {(ownPlayer?.handCount ?? 0) + drawCount}, above this table’s chosen limit of {room.config.drawCap}. You will be eliminated if the full draw is completed.</Text>
-          <Pressable accessibilityRole="button" style={styles.confirmLeaveButton} onPress={() => { setConfirmDangerousDraw(false); playUiSound('action'); void onDraw(); }}><Text style={styles.actionText}>Draw anyway</Text></Pressable><Pressable accessibilityRole="button" style={styles.cancelLeaveButton} onPress={() => setConfirmDangerousDraw(false)}><Text style={styles.cancelLeaveText}>Cancel</Text></Pressable>
+          <Pressable accessibilityRole="button" style={[styles.cancelButton, { backgroundColor: colors.menuBackground, borderColor: colors.gold }]} onPress={() => setSheet(null)}><Text style={[styles.cancelLeaveText, { color: colors.white }]}>Cancel</Text></Pressable>
+        </Animated.View> : confirmLeave ? <View style={[styles.dialog, { backgroundColor: colors.panel, borderColor: colors.gold }]}>
+          <Text style={[styles.sheetTitle, { color: colors.white }]}>{offline ? 'Back to practice?' : 'Leave this table?'}</Text><Text style={[styles.leaveCopy, { color: colors.white }]}>{offline ? 'Your practice progress will be saved, and you can resume it later.' : 'Leaving during a game forfeits your seat and your current game stake.'}</Text>
+          <Pressable accessibilityRole="button" style={styles.confirmLeaveButton} onPress={() => { setConfirmLeave(false); onLeave?.(); }}><Text style={styles.actionText}>{offline ? 'Back to practice' : 'Leave game'}</Text></Pressable><Pressable accessibilityRole="button" style={styles.cancelLeaveButton} onPress={() => setConfirmLeave(false)}><Text style={[styles.cancelLeaveText, { color: colors.goldLight }]}>{offline ? 'Stay in game' : 'Stay at table'}</Text></Pressable>
+        </View> : <View style={[styles.dialog, { backgroundColor: colors.panel, borderColor: colors.gold }]}>
+          <Text style={[styles.sheetTitle, { color: colors.white }]}>Drawing will eliminate you</Text><Text style={[styles.leaveCopy, { color: colors.white }]}>Drawing {drawCount} {drawCount === 1 ? 'card' : 'cards'} would take your hand from {ownPlayer?.handCount ?? 0} to {(ownPlayer?.handCount ?? 0) + drawCount}, above this table’s chosen limit of {room.config.drawCap}. You will be eliminated if the full draw is completed.</Text>
+          <Pressable accessibilityRole="button" style={styles.confirmLeaveButton} onPress={() => { setConfirmDangerousDraw(false); playUiSound('action'); void onDraw(); }}><Text style={styles.actionText}>Draw anyway</Text></Pressable><Pressable accessibilityRole="button" style={styles.cancelLeaveButton} onPress={() => setConfirmDangerousDraw(false)}><Text style={[styles.cancelLeaveText, { color: colors.goldLight }]}>Cancel</Text></Pressable>
         </View>}
       </View> : null}
       <ConnectionOverlay visible={!connected} />

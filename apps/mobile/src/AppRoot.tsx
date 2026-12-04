@@ -234,7 +234,7 @@ function AppContents() {
     }
   };
 
-  if (offlineMode) return <><OfflinePlay userId={me?.userId ?? 'offline-human'} onExit={() => setOfflineMode(false)} /><StatusBar style="light" /></>;
+  if (offlineMode) return <><OfflinePlay userId={me?.userId ?? 'offline-human'} onExit={() => setOfflineMode(false)} theme={theme} /><StatusBar style="light" /></>;
   if (!hasToken) return <><SignInScreen error={signInError} onPlayOffline={() => setOfflineMode(true)} onSubmit={(token) => {
     setSignInError(null);
     setDemoMode(true);
