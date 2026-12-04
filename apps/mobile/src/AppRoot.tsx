@@ -247,7 +247,7 @@ function AppContents() {
     auth.setToken(token);
   }} /><StatusBar style="light" /></>;
   if (!me && !currentError) return <View style={styles.loading}><ActivityIndicator color={designTokens.colors.gold} /><Text style={styles.loadingText}>Connecting to Street…</Text></View>;
-  if (editingProfile || (me && me.displayName === null)) return <><ProfileScreen initialName={me?.displayName ?? ''} error={profileError ?? currentError?.message ?? null} busy={busy} onSave={(name) => { void saveProfile(name); }} /><StatusBar style="light" /></>;
+  if (editingProfile || (me && me.displayName === null)) return <><ProfileScreen initialName={me?.displayName ?? ''} error={profileError ?? currentError?.message ?? null} busy={busy} onSave={(name) => { void saveProfile(name); }} onBack={editingProfile ? () => { setProfileError(null); setEditingProfile(false); } : undefined} /><StatusBar style="light" /></>;
   if (me && room && game) {
     const winnerName = room.members.find((member) => member.userId === gameOver?.winnerUserId)?.displayName ?? 'A player';
     const settlement = gameOver?.settlement === 'DONE' ? 'DONE' : 'PENDING';

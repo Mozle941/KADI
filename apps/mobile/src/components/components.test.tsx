@@ -5,7 +5,7 @@ import type { GameEvent, GameStatePayload, RoomState } from '../protocol';
 import { playUiSound } from '../lib/uiSound';
 import { GameTable } from './GameTable';
 import { GameOverModal } from './GameOverModal';
-import { HomeScreen, RoomLobbyScreen, SignInScreen } from './FlowScreens';
+import { HomeScreen, ProfileScreen, RoomLobbyScreen, SignInScreen } from './FlowScreens';
 
 jest.mock('../lib/uiSound', () => {
   let enabled = true;
@@ -296,6 +296,17 @@ describe('RoomLobbyScreen', () => {
     expect(screen.getAllByText('Open seat')).toHaveLength(2);
     expect(screen.getByLabelText('Open seat 3')).toBeTruthy();
     expect(screen.getByLabelText('Open seat 4')).toBeTruthy();
+  });
+});
+
+describe('ProfileScreen', () => {
+  it('returns to home from profile editing when Back to home is pressed', () => {
+    const onBack = jest.fn();
+    render(<ProfileScreen initialName="Casino" error={null} busy={false} onSave={jest.fn()} onBack={onBack} />);
+
+    fireEvent.press(screen.getByRole('button', { name: 'Back to home' }));
+
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 });
 
