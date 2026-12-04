@@ -206,10 +206,9 @@ function AppContents() {
   const onKadi = (): Promise<boolean> => sendAction((callback) => socketRef.current!.emit('game:kadi', callback));
 
   const saveProfile = async (displayName: string): Promise<void> => {
-    if (!api) return;
-    setBusy(true);
-    setProfileError(null);
     if (demoMode) {
+      setBusy(true);
+      setProfileError(null);
       const updated = { userId: me?.userId ?? 'demo-1', displayName, balance: me?.balance ?? 1000, activeRoomCode: null };
       setMe(updated);
       dispatch({ type: 'profile:load', profile: { userId: updated.userId, displayName: updated.displayName } });
@@ -217,6 +216,9 @@ function AppContents() {
       setBusy(false);
       return;
     }
+    if (!api) return;
+    setBusy(true);
+    setProfileError(null);
     try {
       await api.patchDisplayName(displayName);
       const updated = await api.getMe();
