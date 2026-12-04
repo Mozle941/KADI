@@ -109,6 +109,35 @@ Each image link points to the local, 1400 × 788 WebP reference file. The source
 | 21 | [behance-21-module-1060467279.webp](../design-reference/behance-21-module-1060467279.webp) | Green oval gameplay table over forest map, HUD and seat panels. |
 | 22 | [behance-22-module-1060467315.webp](../design-reference/behance-22-module-1060467315.webp) | Dark green round table, pale/gold rail, jungle border and seat panels. |
 
+## Screen-to-reference mapping — Phase 4
+
+| Existing screen/state | Existing component/file | Reference mapping | Classification and adaptation boundary |
+|---|---|---|---|
+| Welcome and email sign-in | `FlowScreens.tsx` — `SignInScreen` | Images 02–03: raised title/menu vocabulary and settings-panel field/button treatment. | Derived: no account-entry screen exists in the source. |
+| Account creation, verification, password reset and reset-sent | `FlowScreens.tsx` — `SignInScreen` | Image 03: burgundy panel, gold edge, dividers, compact controls and strong scrim. | Derived: preserve every existing form/state and use only the modal vocabulary. |
+| Profile/display-name selection and editing | `FlowScreens.tsx` — `ProfileScreen` | Images 02 and 06: player plaque, avatar medallion, gold/light HUD lettering. | Derived: no profile editor exists; reuse the player identity vocabulary. |
+| Home — tables/modes | `FlowScreens.tsx` — `HomeScreen` | Image 02: top identity/currency strip, three large patterned mode tiles, bright colored rims, embossed titles, bottom challenge-card row. | Direct style reference; map the app’s existing destinations to those tile treatments without adding reference-only modes or changing navigation. |
+| Home — coins/store | `FlowScreens.tsx` — `HomeScreen` | Image 02: coin medallion, dark capsule, plus control and HUD strip. | Derived: no store or coin-pack screen exists in the source; retain the current demo-store behavior. |
+| Home — settings | `FlowScreens.tsx` — `HomeScreen` | Image 03: centered settings panel, sound/music/haptic rows, dividers, close/leave actions and scrim. | Direct style reference for settings controls; app-specific account/terms entries remain derived. |
+| Create-room settings | `FlowScreens.tsx` — `CreateRoomModal` | Image 03: settings panel, dividers, compact toggles/controls and gold rim. | Derived: no room-creation form in the source; preserve card-count, draw-cap, theme and buy-in fields. |
+| Join-room dialog | `FlowScreens.tsx` — `JoinRoomModal` | Image 03: settings panel and compact input/action treatment. | Derived: no room-code entry exists in the source. |
+| Privacy/terms dialog | `FlowScreens.tsx` — `HomeScreen` | Image 03: settings panel and scrim. | Derived: legal copy has no source equivalent; preserve current copy and access. |
+| Multiplayer room lobby | `FlowScreens.tsx` — `RoomLobbyScreen` | Images 02–03 and 06: HUD capsules, player/seat plaques, avatar medallions, card/table color vocabulary. | Derived: no lobby exists in the source; retain host controls, room code, seat availability and connection state. |
+| Online game table — shared surface/HUD/cards/seats/hand | `GameTable.tsx` | Images 06–07, 09–10, 12–13, 15–16, 18–19, 21–22. | Direct visual vocabulary; Phase 4 covers styling only. Seating geometry and placement of Kadi-only objects are deferred to Phase 5. |
+| Online/offline turn and spectator states | `GameTable.tsx` | Images 06, 09, 12, 18 and 21: seat plaques, HUD capsules, card and hand treatment. | Derived Kadi states: retain current turn/spectator behavior; six-to-seven player placement and Kadi-only action controls are Phase 5. |
+| Card-action parameter sheet | `GameTable.tsx` | Image 03: settings rows, compact buttons, dividers, scrim and gold outline. | Derived: suit/rank/question choices have no exact source screen; retain current options and callbacks. |
+| Leave-table confirmation | `GameTable.tsx` | Image 03: leave-game row and modal treatment. | Derived: confirmation state has no exact source equivalent. |
+| Dangerous-draw confirmation | `GameTable.tsx` | Image 03: modal panel, divider and action controls. | Derived: draw-cap warning has no source equivalent; retain current confirm/cancel behavior. |
+| Reconnect/connection overlay | `ConnectionOverlay.tsx` | Image 03: strong scrim and centered settings-panel treatment. | Derived: reconnecting state has no direct equivalent; preserve blocking and status behavior. |
+| Online game-over/winner/payout | `GameOverModal.tsx` | Image 01: gold score plaque, red inset panel, stars/cards/chips and progress treatment. | Derived: image 01 is a knockout/loading treatment, not a Kadi winner/payout screen. |
+| Offline save-loading | `OfflinePlay.tsx` | Image 01: loading/progress treatment. | Derived: no saved-practice loading state exists in the source. |
+| Offline difficulty/setup | `OfflinePlay.tsx` | Image 04: framed selectable world cards, selected rim, subdued alternatives and title tab. | Derived: difficulty choices are not world selection; preserve current bot presets and settings. |
+| Saved-practice resume/delete panel | `OfflinePlay.tsx` | Image 03: settings-panel rows and action controls. | Derived: saved games have no source equivalent; preserve resume/delete persistence. |
+| Offline game table | `OfflinePlay.tsx` + `GameTable.tsx` | Images 06–07, 09–10, 12–13, 15–16, 18–19, 21–22. | Direct shared table vocabulary; Phase 5 owns Kadi table layout changes; retain offline engine, bot, and persistence behavior. |
+| Offline game-over/result | `OfflinePlay.tsx` | Image 01: score plaque and star/progress vocabulary. | Derived: no practice result screen exists in the source. |
+| App frame, themed background, and shared controls | `design/index.tsx` | Images 02–04 and 06: menu field, blue title strip, framed controls, settings panel and gameplay HUD. | Direct style vocabulary only; no new background illustration or decorative motif may be invented. |
+| Card face and card back | `CardTile.tsx`, `CardBack.tsx` | Images 02, 06–07, 09, 12–13, 15–16, 18–19, 21–22. | Face styling follows visible card faces. Back uses the selected environment color only; ornament remains unresolved and none is added. |
+
 ## Derived screens
 
 These existing app screens and states have no direct equivalent in the reference screenshots. They must use the reference’s visible component vocabulary and retain their existing behavior:
