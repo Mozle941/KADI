@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { themeTokens, type ThemeKey } from './design';
+import { designTokens } from './design/theme';
 
 type Props = {
   size: 'compact' | 'pile' | 'flight';
@@ -14,7 +15,16 @@ const motifMarks: Readonly<Record<ThemeKey, string>> = {
   casino: '◆',
   military: '★',
   ranch: '⌒',
+  iceland: '▥',
+  jungle: '★',
+  'dragon-city': '◆',
+  seabreeze: '〰',
+  desert: '✦',
+  'green-land': '❧',
 };
+const dimensions = designTokens.dimensions;
+const backLayout = dimensions.cardBackLayout;
+const backType = designTokens.typography;
 
 export function CardBack({ size, style, testID, theme = 'casino' }: Props) {
   const colors = themeTokens[theme];
@@ -27,19 +37,19 @@ export function CardBack({ size, style, testID, theme = 'casino' }: Props) {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
-      style={[styles.card, styles[size], { backgroundColor: colors.cardBack, borderColor: colors.accent }, style]}
+      style={[styles.card, styles[size], { backgroundColor: colors.cardBack, borderColor: colors.cardBackAccent }, style]}
     >
-      <View style={[styles.frame, { borderColor: colors.accentLight }, size === 'compact' && styles.compactFrame]} />
+      <View style={[styles.frame, { borderColor: colors.cardBackAccent }, size === 'compact' && styles.compactFrame]} />
       {size === 'compact' ? (
-        <Text style={[styles.compactMark, { color: colors.accent }]}>{mark}</Text>
+        <Text style={[styles.compactMark, { color: colors.cardBackAccent }]}>{mark}</Text>
       ) : (
         <View style={styles.art}>
-          <Text style={[styles.corner, { color: colors.accent }]}>{mark}</Text>
-          <View style={[styles.medallion, { borderColor: colors.accent, backgroundColor: colors.backgroundDeep }]}>
-            <Text style={[styles.motif, { color: colors.accent }]}>{mark}</Text>
+          <Text style={[styles.corner, { color: colors.cardBackAccent }]}>{mark}</Text>
+          <View style={[styles.medallion, { borderColor: colors.cardBackAccent, backgroundColor: colors.backgroundDeep }]}>
+            <Text style={[styles.motif, { color: colors.cardBackAccent }]}>{mark}</Text>
           </View>
           <Text style={[styles.wordmark, { color: colors.foreground }]}>{theme.toUpperCase()}</Text>
-          <Text style={[styles.cornerBottom, { color: colors.accent }]}>{mark}</Text>
+          <Text style={[styles.cornerBottom, { color: colors.cardBackAccent }]}>{mark}</Text>
         </View>
       )}
     </View>
@@ -51,22 +61,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    borderWidth: 1,
-    shadowColor: '#15070c',
-    shadowOpacity: 0.3,
-    shadowRadius: 2,
-    elevation: 2,
+    borderWidth: designTokens.border.hairline,
+    ...designTokens.shadow.card,
   },
-  compact: { width: 13, height: 18, borderRadius: 2, borderWidth: 0.7 },
-  pile: { width: 53, height: 77, borderRadius: 7 },
-  flight: { width: 48, height: 70, borderRadius: 7, borderWidth: 1.4 },
-  frame: { position: 'absolute', left: 4, right: 4, top: 4, bottom: 4, borderWidth: 0.8, borderRadius: 4 },
-  compactFrame: { left: 1, right: 1, top: 1, bottom: 1, borderWidth: 0.45, borderRadius: 1 },
-  compactMark: { fontSize: 5, lineHeight: 6, fontWeight: '900' },
+  compact: { width: dimensions.compactCardBackWidth, height: dimensions.compactCardBackHeight, borderRadius: backLayout.compactRadius, borderWidth: backLayout.compactBorder },
+  pile: { width: dimensions.pileCardBackWidth, height: dimensions.pileCardBackHeight, borderRadius: backLayout.pileRadius },
+  flight: { width: dimensions.flightCardBackWidth, height: dimensions.flightCardBackHeight, borderRadius: backLayout.flightRadius, borderWidth: backLayout.flightBorder },
+  frame: { position: 'absolute', left: backLayout.frameInset, right: backLayout.frameInset, top: backLayout.frameInset, bottom: backLayout.frameInset, borderWidth: backLayout.frameBorder, borderRadius: backLayout.frameRadius },
+  compactFrame: { left: backLayout.compactFrameInset, right: backLayout.compactFrameInset, top: backLayout.compactFrameInset, bottom: backLayout.compactFrameInset, borderWidth: backLayout.compactFrameBorder, borderRadius: backLayout.compactFrameRadius },
+  compactMark: { fontFamily: backType.family.card, fontSize: backType.cardBackSize.compactMark, lineHeight: backType.cardBackSize.compactMarkLineHeight, fontWeight: backType.weight.black },
   art: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
-  corner: { position: 'absolute', top: 7, fontSize: 8, lineHeight: 10 },
-  cornerBottom: { position: 'absolute', bottom: 6, fontSize: 8, lineHeight: 10, transform: [{ rotate: '180deg' }] },
-  medallion: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1 },
-  motif: { fontSize: 16, lineHeight: 20, fontWeight: '900' },
-  wordmark: { position: 'absolute', bottom: 17, fontSize: 4.5, fontWeight: '900', letterSpacing: 0.8 },
+  corner: { position: 'absolute', top: backLayout.cornerTop, fontFamily: backType.family.card, fontSize: backType.cardBackSize.corner, lineHeight: backType.cardBackSize.cornerLineHeight },
+  cornerBottom: { position: 'absolute', bottom: backLayout.cornerBottom, fontFamily: backType.family.card, fontSize: backType.cardBackSize.corner, lineHeight: backType.cardBackSize.cornerLineHeight, transform: [{ rotate: '180deg' }] },
+  medallion: { width: backLayout.medallion, height: backLayout.medallion, alignItems: 'center', justifyContent: 'center', borderRadius: backLayout.medallionRadius, borderWidth: backLayout.medallionBorder },
+  motif: { fontFamily: backType.family.card, fontSize: backType.cardBackSize.motif, lineHeight: backType.cardBackSize.motifLineHeight, fontWeight: backType.weight.black },
+  wordmark: { position: 'absolute', bottom: backLayout.wordmarkBottom, fontFamily: backType.family.card, fontSize: backType.cardBackSize.wordmark, fontWeight: backType.weight.black, letterSpacing: backType.cardBackSize.wordmarkTracking },
 });

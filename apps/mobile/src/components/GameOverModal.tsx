@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { OutlineButton, PrimaryButton, themeTokens, type ThemeKey } from './design';
+import { OutlineButton, PrimaryButton, themeTokens, designTokens, withAlpha, type ThemeKey } from './design';
 
 type Props = {
   visible: boolean;
@@ -76,6 +76,7 @@ export function GameOverModal({
   );
 }
 
+const d = designTokens.dimensions, sp = designTokens.spacing, r = designTokens.radius, ty = designTokens.typography, b = designTokens.border, c = designTokens.colors;
 const styles = StyleSheet.create({
   overlay: {
     position: 'absolute',
@@ -94,7 +95,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     width: '100%',
-    maxWidth: 430,
+    maxWidth: d.webPhoneWidth,
     alignSelf: 'center',
     overflow: 'hidden',
   },
@@ -109,42 +110,42 @@ const styles = StyleSheet.create({
   },
   watermark: {
     position: 'absolute',
-    right: -32,
+    right: -sp.xxlarge,
     top: '18%',
-    fontSize: 270,
-    lineHeight: 300,
+    fontSize: ty.size.hero * 6,
+    lineHeight: ty.lineHeight.display * 7.5,
     opacity: 0.055,
   },
   content: {
     flex: 1,
     width: '100%',
-    maxWidth: 430,
+    maxWidth: d.webPhoneWidth,
     alignSelf: 'center',
-    paddingHorizontal: 28,
-    paddingTop: 42,
-    paddingBottom: 28,
+    paddingHorizontal: d.screenGutter + sp.small,
+    paddingTop: sp.xxxlarge,
+    paddingBottom: sp.xlarge,
     alignItems: 'center',
   },
-  eyebrow: { fontSize: 11, fontWeight: '900', letterSpacing: 2.2, textAlign: 'center' },
-  heading: { marginTop: 22, fontSize: 42, lineHeight: 48, fontWeight: '900', textAlign: 'center' },
-  message: { marginTop: 8, fontSize: 15, lineHeight: 22, textAlign: 'center' },
-  spacer: { flex: 1, minHeight: 36 },
-  metrics: { width: '100%', flexDirection: 'row', gap: 10 },
+  eyebrow: { fontFamily: ty.family.display, fontSize: ty.size.caption, fontWeight: ty.weight.black, letterSpacing: ty.tracking.label, textAlign: 'center' },
+  heading: { marginTop: sp.xlarge, fontFamily: ty.family.display, fontSize: ty.size.hero, lineHeight: ty.lineHeight.display + sp.small, fontWeight: ty.weight.black, textAlign: 'center' },
+  message: { marginTop: sp.small, fontFamily: ty.family.body, fontSize: ty.size.body, lineHeight: ty.lineHeight.title, textAlign: 'center' },
+  spacer: { flex: 1, minHeight: sp.xxxlarge },
+  metrics: { width: '100%', flexDirection: 'row', gap: sp.small },
   metric: {
     flex: 1,
-    minHeight: 92,
+    minHeight: d.header + sp.xxlarge,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 7,
-    borderWidth: 1,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    gap: sp.xsmall,
+    borderWidth: b.hairline,
+    borderRadius: r.medium,
+    backgroundColor: withAlpha(c.white, '12'),
   },
-  metricLabel: { fontSize: 10, fontWeight: '900', letterSpacing: 1.8 },
-  metricValue: { fontSize: 25, fontWeight: '900' },
-  settlement: { marginTop: 18, fontSize: 14, fontWeight: '800', textAlign: 'center' },
-  balance: { marginTop: 6, fontSize: 12, fontWeight: '700', textAlign: 'center' },
-  actions: { width: '100%', gap: 12, marginTop: 28 },
+  metricLabel: { fontFamily: ty.family.display, fontSize: ty.size.micro, fontWeight: ty.weight.black, letterSpacing: ty.tracking.label },
+  metricValue: { fontFamily: ty.family.display, fontSize: ty.size.title, fontWeight: ty.weight.black },
+  settlement: { marginTop: sp.large, fontFamily: ty.family.heading, fontSize: ty.size.body, fontWeight: ty.weight.extraBold, textAlign: 'center' },
+  balance: { marginTop: sp.xsmall, fontFamily: ty.family.body, fontSize: ty.size.small, fontWeight: ty.weight.semibold, textAlign: 'center' },
+  actions: { width: '100%', gap: sp.medium, marginTop: sp.xlarge },
   button: { width: '100%' },
-  waiting: { minHeight: 56, textAlign: 'center', textAlignVertical: 'center', fontWeight: '800' },
+  waiting: { minHeight: d.control, textAlign: 'center', textAlignVertical: 'center', fontWeight: ty.weight.extraBold },
 });

@@ -6,6 +6,15 @@ The sole visual source is the 22-image Behance project supplied in the task. Eac
 
 Sampled palette values use a 7 × 7 pixel patch median at the listed source-image coordinate, except where the row says “dominant exact pixel” (most frequent exact RGB in the named crop). Coordinates are in pixels from the top-left of the 1400 × 788 image. Values may vary across gradients, highlights and environmental themes.
 
+## User decisions recorded before Phase 3
+
+- Keep the app in portrait orientation; adapt the landscape reference compositions to a phone viewport.
+- Use the closest already-available game-like typeface: Nunito Black for display headings, Nunito ExtraBold for emphasis, and Nunito SemiBold for compact/body text. The font package is already registered by the app.
+- Rebuild from the visible reference styles and component vocabulary. The screenshots are flattened, so use React Native components rather than treating baked-in screenshot UI as reusable component assets; no external visual source is permitted.
+- Interpret “all 10 themes” as the four existing selectable keys (`prison`, `casino`, `military`, `ranch`) plus the six reference environments (Iceland, Jungle, Dragon City, Seabreeze, Desert, Green Land). Preserve the existing keys. Closest reference variants are mapped as follows: Prison → image 07, Casino → image 22, Military → image 10, Ranch → image 19; the six named environments use images 06, 09, 13, 15, 18, and 21 respectively. These remain visual-only selections and do not alter room/network payloads.
+- Use the selected environment palette for face-down card backs.
+- Use visual measurement estimates for responsive phone sizing; exact source measurements are not available.
+
 ## Color palette
 
 | Role / visible use | Hex | Reference and sample location |
@@ -34,7 +43,7 @@ Sampled palette values use a 7 × 7 pixel patch median at the listed source-imag
 | Red suit print | `#D6002A` | [Image 06](../design-reference/behance-06-module-1060467311.webp), dominant exact pixel in the central face-card crop (535, 300)–(750, 520). |
 | Black suit/letter print | `#1A1A1A` | [Image 02](../design-reference/behance-02-module-1060467275.webp), dominant exact dark pixel in the card-art crop (225, 225)–(485, 405). |
 
-This is a multi-skin palette, not one flat screen background: the home/settings surfaces are burgundy and gold, while gameplay HUD and felt colors change with the illustrated environment. The references do not map their six named world/table variants to the four existing app theme keys; see Open questions.
+This is a multi-skin palette, not one flat screen background: the home/settings surfaces are burgundy and gold, while gameplay HUD and felt colors change with the illustrated environment. Per the user's decision, the six named environments and four existing theme choices are all retained as selectable visual variants; the mapping is recorded above.
 
 ## Typography
 
@@ -117,12 +126,7 @@ These existing app screens and states have no direct equivalent in the reference
 
 ## Open questions
 
-1. **Typeface.** The source is flattened artwork, so the exact display-font family cannot be identified and no font asset is supplied. Please provide the intended font file/name, or authorize selecting a visually close block/game typeface.
-2. **Theme mapping.** The current app has four theme keys (`prison`, `casino`, `military`, `ranch`); the references show six environments (Iceland, Jungle, Dragon City, Seabreeze, Desert and Green Land) and several table geometries. Please supply the four-key-to-reference mapping, or authorize a proposed mapping that preserves the existing theme choices.
-3. **Standalone art.** The supplied images are flattened screenshots. They do not include isolated transparent table, avatar, chip, button or card assets, and they show only a subset of card faces. If standalone exports exist, please provide them. Otherwise confirm that the UI may be rebuilt from React Native components using the screenshots’ visible shapes and styles, with only clean crops reused where they do not contain baked-in text or state.
-4. **Phone orientation and art direction.** Every reference is 16:9 landscape, while the app is mobile-first and final evidence must use a phone-sized viewport. Please choose portrait adaptation or landscape gameplay on phones. If no preference, the existing app’s portrait orientation should be retained.
-5. **Card backs.** The gameplay references show face-up cards and opponent count panels, but no identifiable card back. The existing app exposes face-down opponent cards. Please provide a card-back asset or authorize a reference-derived back treatment; otherwise the exact back design remains unresolved.
-6. **Measurement precision.** The reference files do not expose authored spacing, font-size or radius tokens. The values above are visual estimates at screenshot scale. If exact source tokens exist, please provide them; otherwise the estimates can guide a responsive implementation and remain marked as estimates.
+1. **Card-back ornament.** The references do not show a clearly identifiable card back. The user specified that its color should follow the active environment, but did not specify an ornament or pattern. Should the back be a plain environment-colored card, or should an additional motif be used? No new ornament will be added without direction.
 
 ## References
 
