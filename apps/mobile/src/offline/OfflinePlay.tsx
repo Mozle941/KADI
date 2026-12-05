@@ -3,7 +3,7 @@ import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { applyAction, createGame, legalCardIds, viewFor, type Action, type Event, type GameState, type PlayItem } from '@street/engine';
 import { createBot, type Bot, type Level } from '@street/bots';
 import { GameTable } from '../components/GameTable';
-import { AppFrame, OutlineButton, PrimaryButton, ScreenBackground, ScreenHeader } from '../components/design';
+import { AppFrame, OutlineButton, PrimaryButton, ScreenBackground, ScreenHeader, designTokens, themeTokens, withAlpha, type ThemeKey } from '../components/design';
 import type { GameStatePayload, RoomState } from '../protocol';
 import { clearOfflineSave, loadOfflineSave, saveOfflineSave, type OfflineSave } from './persistence';
 import { createRandomStream, type RandomStream } from './random';
@@ -61,7 +61,7 @@ function restoreSession(save: OfflineSave): Session {
   return { state: save.state, events: save.events, bots, preset, seed: save.seed, engineStream, botStreams, actionLog: save.actionLog, startedAt: save.savedAt };
 }
 
-export function OfflinePlay({ userId, onExit }: { userId: string; onExit: () => void }) {
+export function OfflinePlay({ userId, onExit, theme = 'casino', balance = null }: { userId: string; onExit: () => void; theme?: ThemeKey; balance?: number | null }) {
   const [session, setSession] = useState<Session | null>(null);
   const [savedGame, setSavedGame] = useState<OfflineSave | null>(null);
   const [loadingSave, setLoadingSave] = useState(true);
@@ -205,10 +205,10 @@ export function OfflinePlay({ userId, onExit }: { userId: string; onExit: () => 
     return () => clearTimeout(timer);
   }, [session]);
 
-  if (loadingSave) return <AppFrame><ScreenBackground theme="casino" style={styles.background}><View style={styles.loading}><Text style={styles.copy}>Checking this device for a saved game…</Text></View></ScreenBackground></AppFrame>;
-  if (!session || !room) return <AppFrame><ScreenBackground theme="casino" style={styles.background}>
+  if (loadingSave) return <AppFrame><ScreenBackground theme={theme} style={styles.background}><View style={styles.loading}><Text style={styles.copy}>Checking this device for a saved game…</Text></View></ScreenBackground></AppFrame>;
+  if (!session || !room) return <AppFrame><ScreenBackground theme={theme} style={styles.background}>
     <ScrollView contentContainerStyle={styles.setup} keyboardShouldPersistTaps="handled">
-      <ScreenHeader title={showSavedGame ? 'Saved practice' : 'Offline practice'} onBack={showSavedGame ? () => setShowSavedGame(false) : exitOffline} />
+      <ScreenHeader title={showSavedGame ? 'Saved practice' : 'Offline practice'} onBack={showSavedGame ? () => setShowSavedGame(false) : exitOffline} theme={theme} />
       <Text style={styles.kicker}>PLAY ANYTIME</Text>
       <Text style={styles.title}>{showSavedGame ? 'Continue where you left off' : 'Choose your table'}</Text>
       <Text style={styles.setupCopy}>{showSavedGame ? 'Your saved game stays on this device.' : 'Practice progress stays on this device and can be resumed later. These games do not earn coins.'}</Text>
@@ -233,33 +233,35 @@ export function OfflinePlay({ userId, onExit }: { userId: string; onExit: () => 
 
   const view = viewFor(session.state, 0);
   const game: GameStatePayload = { ...view, legalCardIds: session.state.current === 0 ? legalCardIds(session.state, 0) : [] };
-  return <AppFrame><ScreenBackground theme="casino" style={styles.gameRoot}>
+  return <AppFrame><ScreenBackground theme={theme} style={styles.gameRoot}>
     <View style={styles.practiceTag}><Text numberOfLines={2} style={styles.practiceText}>{notice}</Text><Pressable accessibilityRole="button" accessibilityLabel="Back to practice" onPress={returnToSetup} style={styles.exitButton}><Text style={styles.exit}>‹  Back to practice</Text></Pressable></View>
-    <GameTable game={game} room={room} userId="offline-human" events={session.events} connected busy={false} error={null} offline onLeave={returnToSetup}
+    <GameTable game={game} room={room} userId="offline-human" events={session.events} connected busy={false} error={null} offline onLeave={returnToSetup} theme={theme} balance={balance}
       onPlay={(items) => applyHuman({ type: 'PLAY', items })} onDraw={() => applyHuman({ type: 'DRAW' })} onKadi={() => applyHuman({ type: 'CALL_KADI' })} />
     {session.state.phase === 'FINISHED' ? <View style={styles.gameOver}><Text style={styles.sectionTitle}>{session.state.winnerSeat === 0 ? 'You win · practice' : 'Practice complete'}</Text><Text style={styles.copy}>No coins are credited in this demo.</Text><PrimaryButton label="Choose another game" onPress={() => { setSession(null); setNotice('Practice complete.'); }}>Choose another game</PrimaryButton></View> : null}
   </ScreenBackground></AppFrame>;
 }
 
+const sp = designTokens.spacing, d = designTokens.dimensions, ty = designTokens.typography, b = designTokens.border, r = designTokens.radius;
+const colors = themeTokens.casino;
 const styles = StyleSheet.create({
-  background: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  setup: { flexGrow: 1, width: '100%', maxWidth: 460, alignSelf: 'center', paddingBottom: 24, gap: 16 },
-  kicker: { color: '#ffd66b', fontSize: 11, fontWeight: '900', letterSpacing: 1.8, marginTop: 4 },
-  title: { color: '#f6ecd6', fontSize: 29, lineHeight: 35, fontWeight: '900' },
-  copy: { color: '#f0cfd2', lineHeight: 21 },
-  setupCopy: { color: '#d8a9b0', lineHeight: 22, fontSize: 15 },
-  section: { gap: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: 'rgba(216,169,176,0.35)', paddingVertical: 18 },
-  sectionTitle: { color: '#ffd66b', fontSize: 21, fontWeight: '900' },
-  preset: { gap: 12, borderTopWidth: 1, borderColor: 'rgba(216,169,176,0.35)', paddingTop: 16 },
-  presetHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  presetTitle: { color: '#f6ecd6', fontSize: 20, fontWeight: '900' },
-  level: { color: '#d8a9b0', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-  foot: { minHeight: 22, color: '#d8a9b0', fontSize: 12 },
-  gameRoot: { flex: 1, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
-  practiceTag: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(216,169,176,0.3)', backgroundColor: 'rgba(29,5,11,0.72)' },
-  practiceText: { flex: 1, color: '#f0d38b', fontSize: 12, fontWeight: '800' },
-  exitButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  exit: { color: '#f6ecd6', fontWeight: '800' },
-  gameOver: { position: 'absolute', left: 18, right: 18, top: '35%', padding: 22, gap: 14, backgroundColor: '#1d050b', borderWidth: 1, borderColor: '#ffd66b', borderRadius: 18 },
+  background: { paddingHorizontal: d.screenGutter, paddingTop: sp.large, paddingBottom: sp.medium },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: d.panelGutter + sp.large, backgroundColor: designTokens.colors.panel, borderColor: colors.accent, borderWidth: b.standard, borderRadius: r.panel },
+  setup: { flexGrow: 1, width: '100%', maxWidth: d.webPhoneWidth, alignSelf: 'center', paddingBottom: sp.xlarge, gap: sp.large },
+  kicker: { color: colors.accentLight, fontSize: ty.size.caption, fontFamily: ty.family.heading, fontWeight: ty.weight.black, letterSpacing: ty.tracking.label, marginTop: sp.xsmall },
+  title: { color: colors.foreground, fontFamily: ty.family.display, fontSize: ty.size.title, lineHeight: ty.lineHeight.title, fontWeight: ty.weight.black },
+  copy: { color: colors.primaryText, fontFamily: ty.family.body, lineHeight: ty.lineHeight.body, fontSize: ty.size.body },
+  setupCopy: { color: colors.mutedText, fontFamily: ty.family.body, lineHeight: ty.lineHeight.body, fontSize: ty.size.body },
+  section: { gap: sp.medium, borderWidth: b.standard, borderColor: colors.accent, borderRadius: r.panel, backgroundColor: designTokens.colors.panel, padding: sp.large },
+  sectionTitle: { color: colors.accent, fontFamily: ty.family.display, fontSize: ty.size.section, fontWeight: ty.weight.black },
+  preset: { gap: sp.medium, borderWidth: b.standard, borderColor: colors.accent, borderRadius: r.medium, backgroundColor: designTokens.colors.panel, padding: sp.medium, ...designTokens.shadow.panel },
+  presetHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: sp.medium },
+  presetTitle: { color: colors.foreground, fontFamily: ty.family.heading, fontSize: ty.size.section, fontWeight: ty.weight.black },
+  level: { color: colors.accentLight, fontFamily: ty.family.heading, fontSize: ty.size.caption, fontWeight: ty.weight.extraBold, letterSpacing: ty.tracking.compact },
+  foot: { minHeight: ty.lineHeight.body, color: colors.primaryText, fontFamily: ty.family.body, fontSize: ty.size.small },
+  gameRoot: { flex: 1, paddingHorizontal: sp.none, paddingTop: sp.none, paddingBottom: sp.none },
+  practiceTag: { minHeight: d.header, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: sp.small, paddingHorizontal: sp.medium, borderBottomWidth: b.raised, borderBottomColor: colors.border, backgroundColor: colors.background },
+  practiceText: { flex: 1, color: colors.accentLight, fontFamily: ty.family.heading, fontSize: ty.size.small, fontWeight: ty.weight.extraBold },
+  exitButton: { minHeight: d.touchTarget, justifyContent: 'center', paddingHorizontal: sp.small },
+  exit: { color: colors.foreground, fontFamily: ty.family.heading, fontWeight: ty.weight.extraBold },
+  gameOver: { position: 'absolute', left: sp.large, right: sp.large, top: '35%', padding: sp.xlarge, gap: sp.medium, backgroundColor: designTokens.colors.panel, borderWidth: b.standard, borderColor: colors.accent, borderRadius: r.panel, ...designTokens.shadow.panel },
 });

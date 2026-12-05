@@ -1,5 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { designTokens, themeTokens, withAlpha } from './design';
+const t = themeTokens.casino, c = designTokens.colors, ty = designTokens.typography, sp = designTokens.spacing, r = designTokens.radius, b = designTokens.border;
 
 export function ConnectionOverlay({ visible }: { visible: boolean }) {
   if (!visible) return null;
@@ -11,7 +13,7 @@ export function ConnectionOverlay({ visible }: { visible: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10, backgroundColor: 'rgba(26, 4, 10, 0.82)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  card: { width: '100%', backgroundColor: '#40131f', borderColor: '#ad7651', borderWidth: 1, borderRadius: 18, padding: 22, alignItems: 'center', gap: 8 },
-  title: { color: '#f0d38b', fontSize: 20, fontWeight: '900' }, message: { color: '#e2c8bc', textAlign: 'center' },
+  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10, backgroundColor: withAlpha(c.scrim, 'D1'), alignItems: 'center', justifyContent: 'center', padding: designTokens.dimensions.panelGutter + sp.large },
+  card: { width: '100%', backgroundColor: c.panel, borderColor: t.border, borderWidth: b.hairline, borderRadius: r.large, padding: sp.xlarge, alignItems: 'center', gap: sp.small },
+  title: { color: t.accentLight, fontFamily: ty.family.display, fontSize: ty.size.section, fontWeight: ty.weight.black }, message: { color: t.foreground, textAlign: 'center', fontSize: ty.size.body, fontFamily: ty.family.body },
 });

@@ -12,7 +12,7 @@ import { GameOverModal } from './components/GameOverModal';
 import { GameTable } from './components/GameTable';
 import { HomeScreen, ProfileScreen, RoomLobbyScreen, SignInScreen } from './components/FlowScreens';
 import { OfflinePlay } from './offline/OfflinePlay';
-import { AppFrame, type ThemeKey } from './components/design';
+import { AppFrame, designTokens, type ThemeKey } from './components/design';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 const auth = new DevTokenAuth();
@@ -206,10 +206,9 @@ function AppContents() {
   const onKadi = (): Promise<boolean> => sendAction((callback) => socketRef.current!.emit('game:kadi', callback));
 
   const saveProfile = async (displayName: string): Promise<void> => {
-    if (!api) return;
-    setBusy(true);
-    setProfileError(null);
     if (demoMode) {
+      setBusy(true);
+      setProfileError(null);
       const updated = { userId: me?.userId ?? 'demo-1', displayName, balance: me?.balance ?? 1000, activeRoomCode: null };
       setMe(updated);
       dispatch({ type: 'profile:load', profile: { userId: updated.userId, displayName: updated.displayName } });
@@ -217,6 +216,9 @@ function AppContents() {
       setBusy(false);
       return;
     }
+    if (!api) return;
+    setBusy(true);
+    setProfileError(null);
     try {
       await api.patchDisplayName(displayName);
       const updated = await api.getMe();
@@ -234,7 +236,7 @@ function AppContents() {
     }
   };
 
-  if (offlineMode) return <><OfflinePlay userId={me?.userId ?? 'offline-human'} onExit={() => setOfflineMode(false)} /><StatusBar style="light" /></>;
+  if (offlineMode) return <><OfflinePlay userId={me?.userId ?? 'offline-human'} onExit={() => setOfflineMode(false)} theme={theme} balance={balanceValue ?? me?.balance ?? null} /><StatusBar style="light" /></>;
   if (!hasToken) return <><SignInScreen error={signInError} onPlayOffline={() => setOfflineMode(true)} onSubmit={(token) => {
     setSignInError(null);
     setDemoMode(true);
@@ -244,20 +246,20 @@ function AppContents() {
     dispatch({ type: 'wallet:balance', balance: profile.balance });
     auth.setToken(token);
   }} /><StatusBar style="light" /></>;
-  if (!me && !currentError) return <View style={styles.loading}><ActivityIndicator color="#e9c77b" /><Text style={styles.loadingText}>Connecting to Street…</Text></View>;
-  if (editingProfile || (me && me.displayName === null)) return <><ProfileScreen initialName={me?.displayName ?? ''} error={profileError ?? currentError?.message ?? null} busy={busy} onSave={(name) => { void saveProfile(name); }} /><StatusBar style="light" /></>;
+  if (!me && !currentError) return <View style={styles.loading}><ActivityIndicator color={designTokens.colors.gold} /><Text style={styles.loadingText}>Connecting to Street…</Text></View>;
+  if (editingProfile || (me && me.displayName === null)) return <><ProfileScreen initialName={me?.displayName ?? ''} error={profileError ?? currentError?.message ?? null} busy={busy} onSave={(name) => { void saveProfile(name); }} onBack={editingProfile ? () => { setProfileError(null); setEditingProfile(false); } : undefined} /><StatusBar style="light" /></>;
   if (me && room && game) {
     const winnerName = room.members.find((member) => member.userId === gameOver?.winnerUserId)?.displayName ?? 'A player';
     const settlement = gameOver?.settlement === 'DONE' ? 'DONE' : 'PENDING';
     return <>
-      <GameTable game={game} room={room} userId={me.userId} events={events} connected={connected && foreground} busy={busy} error={currentError?.message ?? null} theme={theme}
+      <GameTable game={game} room={room} userId={me.userId} events={events} connected={connected && foreground} busy={busy} error={currentError?.message ?? null} theme={theme} balance={balanceValue ?? me.balance}
         onPlay={onPlay} onDraw={onDraw} onKadi={onKadi} onLeave={() => { void leaveRoom(); }} />
       {gameOver ? <GameOverModal visible winnerName={winnerName} pot={gameOver.pot} settlement={settlement} balance={balanceValue ?? me.balance} isWinner={gameOver.winnerUserId === me.userId} isHost={room.hostId === me.userId} theme={theme} onPlayAgain={() => { void startGame(); }} onLeave={() => { void leaveRoom(); }} /> : null}
       <StatusBar style="light" />
     </>;
   }
   if (me && room) return <><RoomLobbyScreen room={room} userId={me.userId} error={currentError?.message ?? null} busy={busy} theme={theme} onStart={() => { void startGame(); }} onLeave={() => { void leaveRoom(); }} /><StatusBar style="light" /></>;
-  if (me?.activeRoomCode) return <View style={styles.loading}>{currentError ? <><Text accessibilityRole="alert" style={styles.loadingText}>{currentError.message}</Text><Pressable accessibilityRole="button" onPress={() => { socketRef.current?.disconnect(); socketRef.current?.connect(); }}><Text style={styles.signOut}>Retry room sync</Text></Pressable></> : <><ActivityIndicator color="#e9c77b" /><Text style={styles.loadingText}>Rejoining room {me.activeRoomCode}…</Text></>}</View>;
+  if (me?.activeRoomCode) return <View style={styles.loading}>{currentError ? <><Text accessibilityRole="alert" style={styles.loadingText}>{currentError.message}</Text><Pressable accessibilityRole="button" onPress={() => { socketRef.current?.disconnect(); socketRef.current?.connect(); }}><Text style={styles.signOut}>Retry room sync</Text></Pressable></> : <><ActivityIndicator color={designTokens.colors.gold} /><Text style={styles.loadingText}>Rejoining room {me.activeRoomCode}…</Text></>}</View>;
   if (me) return <>
     <HomeScreen profile={me} balance={balanceValue ?? me.balance} error={currentError?.message ?? null} busy={busy} theme={theme} onThemeChange={setTheme} onOpenProfile={() => { setProfileError(null); setEditingProfile(true); }} onCreate={(config, selectedTheme) => { setTheme(selectedTheme); void createRoom(config); }} onJoin={(code) => { void joinRoom(code); }} onPlayOffline={() => setOfflineMode(true)} />
     <StatusBar style="light" />
@@ -270,6 +272,6 @@ export default function AppRoot(): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  fatal: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#0c211d', gap: 10 }, fatalTitle: { color: '#f5f0e2', fontSize: 22, fontWeight: '900' }, fatalText: { color: '#c4d2ca', textAlign: 'center' },
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, backgroundColor: '#0c211d' }, loadingText: { color: '#f5f0e2' }, signOut: { color: '#e9c77b', padding: 14 },
+  fatal: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: designTokens.colors.menuBackground, gap: 10 }, fatalTitle: { color: designTokens.colors.white, fontSize: designTokens.typography.size.section, fontWeight: designTokens.typography.weight.black }, fatalText: { color: designTokens.colors.iceFelt, textAlign: 'center' },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, backgroundColor: designTokens.colors.menuBackground }, loadingText: { color: designTokens.colors.white }, signOut: { color: designTokens.colors.gold, padding: 14 },
 });
