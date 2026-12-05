@@ -61,7 +61,7 @@ function restoreSession(save: OfflineSave): Session {
   return { state: save.state, events: save.events, bots, preset, seed: save.seed, engineStream, botStreams, actionLog: save.actionLog, startedAt: save.savedAt };
 }
 
-export function OfflinePlay({ userId, onExit, theme = 'casino' }: { userId: string; onExit: () => void; theme?: ThemeKey }) {
+export function OfflinePlay({ userId, onExit, theme = 'casino', balance = null }: { userId: string; onExit: () => void; theme?: ThemeKey; balance?: number | null }) {
   const [session, setSession] = useState<Session | null>(null);
   const [savedGame, setSavedGame] = useState<OfflineSave | null>(null);
   const [loadingSave, setLoadingSave] = useState(true);
@@ -235,7 +235,7 @@ export function OfflinePlay({ userId, onExit, theme = 'casino' }: { userId: stri
   const game: GameStatePayload = { ...view, legalCardIds: session.state.current === 0 ? legalCardIds(session.state, 0) : [] };
   return <AppFrame><ScreenBackground theme={theme} style={styles.gameRoot}>
     <View style={styles.practiceTag}><Text numberOfLines={2} style={styles.practiceText}>{notice}</Text><Pressable accessibilityRole="button" accessibilityLabel="Back to practice" onPress={returnToSetup} style={styles.exitButton}><Text style={styles.exit}>‹  Back to practice</Text></Pressable></View>
-    <GameTable game={game} room={room} userId="offline-human" events={session.events} connected busy={false} error={null} offline onLeave={returnToSetup} theme={theme}
+    <GameTable game={game} room={room} userId="offline-human" events={session.events} connected busy={false} error={null} offline onLeave={returnToSetup} theme={theme} balance={balance}
       onPlay={(items) => applyHuman({ type: 'PLAY', items })} onDraw={() => applyHuman({ type: 'DRAW' })} onKadi={() => applyHuman({ type: 'CALL_KADI' })} />
     {session.state.phase === 'FINISHED' ? <View style={styles.gameOver}><Text style={styles.sectionTitle}>{session.state.winnerSeat === 0 ? 'You win · practice' : 'Practice complete'}</Text><Text style={styles.copy}>No coins are credited in this demo.</Text><PrimaryButton label="Choose another game" onPress={() => { setSession(null); setNotice('Practice complete.'); }}>Choose another game</PrimaryButton></View> : null}
   </ScreenBackground></AppFrame>;

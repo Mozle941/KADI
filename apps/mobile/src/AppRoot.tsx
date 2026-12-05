@@ -236,7 +236,7 @@ function AppContents() {
     }
   };
 
-  if (offlineMode) return <><OfflinePlay userId={me?.userId ?? 'offline-human'} onExit={() => setOfflineMode(false)} theme={theme} /><StatusBar style="light" /></>;
+  if (offlineMode) return <><OfflinePlay userId={me?.userId ?? 'offline-human'} onExit={() => setOfflineMode(false)} theme={theme} balance={balanceValue ?? me?.balance ?? null} /><StatusBar style="light" /></>;
   if (!hasToken) return <><SignInScreen error={signInError} onPlayOffline={() => setOfflineMode(true)} onSubmit={(token) => {
     setSignInError(null);
     setDemoMode(true);
@@ -252,7 +252,7 @@ function AppContents() {
     const winnerName = room.members.find((member) => member.userId === gameOver?.winnerUserId)?.displayName ?? 'A player';
     const settlement = gameOver?.settlement === 'DONE' ? 'DONE' : 'PENDING';
     return <>
-      <GameTable game={game} room={room} userId={me.userId} events={events} connected={connected && foreground} busy={busy} error={currentError?.message ?? null} theme={theme}
+      <GameTable game={game} room={room} userId={me.userId} events={events} connected={connected && foreground} busy={busy} error={currentError?.message ?? null} theme={theme} balance={balanceValue ?? me.balance}
         onPlay={onPlay} onDraw={onDraw} onKadi={onKadi} onLeave={() => { void leaveRoom(); }} />
       {gameOver ? <GameOverModal visible winnerName={winnerName} pot={gameOver.pot} settlement={settlement} balance={balanceValue ?? me.balance} isWinner={gameOver.winnerUserId === me.userId} isHost={room.hostId === me.userId} theme={theme} onPlayAgain={() => { void startGame(); }} onLeave={() => { void leaveRoom(); }} /> : null}
       <StatusBar style="light" />

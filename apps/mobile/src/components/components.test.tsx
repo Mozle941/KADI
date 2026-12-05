@@ -50,11 +50,11 @@ describe('GameTable', () => {
     render(<GameTable game={data.game} room={data.room} userId="user-0" events={[]} connected busy={false} error={null} onPlay={noop} onDraw={noop} onKadi={noop} onLeave={onLeave} />);
     expect(screen.getByText('ROOM ABC234')).toBeTruthy();
     expect(screen.getByText('Your turn  ·  12s')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Back'));
+    fireEvent.press(screen.getByLabelText('Home'));
     expect(onLeave).not.toHaveBeenCalled();
     fireEvent.press(screen.getByRole('button', { name: 'Stay at table' }));
     expect(onLeave).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByLabelText('Back'));
+    fireEvent.press(screen.getByLabelText('Home'));
     fireEvent.press(screen.getByRole('button', { name: 'Leave game' }));
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
@@ -72,6 +72,36 @@ describe('GameTable', () => {
     expect(screen.getByText('DISCARD · 4')).toBeTruthy();
     expect(screen.getByLabelText('Discard pile, 4 cards, top 5 of hearts')).toBeTruthy();
     expect(screen.getAllByText('5')).toHaveLength(2);
+  });
+
+  it('keeps the current and one previously observed face-up card in the discard stack', () => {
+    const data = fixture(2);
+    const view = render(<GameTable game={data.game} room={data.room} userId="user-0" events={[]} connected busy={false} error={null} onPlay={noop} onDraw={noop} onKadi={noop} />);
+    expect(React.Children.toArray(screen.getByTestId('discard-card-stack').props.children)).toHaveLength(1);
+    view.rerender(<GameTable game={{ ...data.game, discardCount: 5, topCard: { id: '6D', rank: '6', suit: 'D', color: 'R' } }} room={data.room} userId="user-0" events={[]} connected busy={false} error={null} onPlay={noop} onDraw={noop} onKadi={noop} />);
+    expect(React.Children.toArray(screen.getByTestId('discard-card-stack').props.children)).toHaveLength(2);
+  });
+
+  it('keeps top-up as a non-mutating placeholder and hides coins when balance is unknown', () => {
+    const data = fixture(2);
+    const view = render(<GameTable game={data.game} room={data.room} userId="user-0" events={[]} connected busy={false} error={null} balance={777} onPlay={noop} onDraw={noop} onKadi={noop} />);
+    expect(screen.getByLabelText('777 Coins')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Top up coins' }));
+    expect(screen.getByText(/No payment will be taken and your balance will not change/)).toBeTruthy();
+    expect(screen.getByLabelText('777 Coins')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Close top-up placeholder' }));
+    view.rerender(<GameTable game={data.game} room={data.room} userId="user-0" events={[]} connected busy={false} error={null} balance={null} onPlay={noop} onDraw={noop} onKadi={noop} />);
+    expect(screen.queryByRole('button', { name: 'Top up coins' })).toBeNull();
+  });
+
+  it('opens game settings without pausing or changing table state', () => {
+    renderTable(2);
+    fireEvent.press(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByText('Settings')).toBeTruthy();
+    expect(screen.getAllByRole('switch')).toHaveLength(3);
+    expect(screen.getByText('Your turn  ·  12s')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Close settings' }));
+    expect(screen.queryByText('Settings')).toBeNull();
   });
 
   it('shows each seat hand count and the opponents cards face down', () => {

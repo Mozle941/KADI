@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewInstance } from 'react-native';
+import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions, type ViewInstance } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import type { Card, PlayItem, Suit, Rank } from '@street/engine';
 import type { GameEvent, GameStatePayload, RoomState } from '../protocol';
 import { bannerText } from '../logic/bannerText';
@@ -8,8 +9,8 @@ import { paramPlan, type ParamPlan } from '../logic/paramPlan';
 import { toggleSelection } from '../logic/selection';
 import { CardFace, CardTile } from './CardTile';
 import { ConnectionOverlay } from './ConnectionOverlay';
-import { playUiSound } from '../lib/uiSound';
-import { Avatar, EllipseTable, RoomBackground, ThemeCardBack, themeTokens, type ThemeKey } from './design';
+import { areUiSoundsEnabled, playUiSound, setUiSoundsEnabled } from '../lib/uiSound';
+import { Avatar, CoinPill, EllipseTable, RoomBackground, ThemeCardBack, themeTokens, type ThemeKey } from './design';
 import { designTokens, withAlpha } from './design/theme';
 
 const SUITS: Suit[] = ['H', 'D', 'S', 'C'];
@@ -38,6 +39,7 @@ type Props = {
   offline?: boolean;
   onLeave?: () => void;
   theme?: ThemeKey;
+  balance?: number | null;
 };
 type SheetState = { card: Card; plan: ParamPlan; chosenSuit?: Suit; chosenRank?: Rank; cancelPart?: 'SUIT' | 'RANK' };
 type MeasuredBox = { x: number; y: number; width: number; height: number };
@@ -72,7 +74,7 @@ function initials(name: string): string {
   return name.trim().split(/\s+/).map((part) => part[0] ?? '').join('').slice(0, 2).toUpperCase();
 }
 
-export function GameTable({ game, room, userId, events, connected, busy, error, now = Date.now, onPlay, onDraw, onKadi, offline = false, onLeave, theme = 'casino' }: Props) {
+export function GameTable({ game, room, userId, events, connected, busy, error, now = Date.now, onPlay, onDraw, onKadi, offline = false, onLeave, theme = 'casino', balance }: Props) {
   const tableTheme = themeTokens[theme];
   const viewport = useWindowDimensions();
   const stageHeight = Math.min(360, Math.max(300, viewport.height * 0.42));
@@ -88,6 +90,12 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmDangerousDraw, setConfirmDangerousDraw] = useState(false);
+  const [settingsVisible, setSettingsVisible] = useState(false);
+  const [topUpVisible, setTopUpVisible] = useState(false);
+  const [musicEnabled, setMusicEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(areUiSoundsEnabled);
+  const [vibrationEnabled, setVibrationEnabled] = useState(true);
+  const [recentPlayedCards, setRecentPlayedCards] = useState<Card[]>(() => [game.topCard]);
   const [kadiCooldown, setKadiCooldown] = useState(false);
   const [clock, setClock] = useState(now());
   const [toasts, setToasts] = useState<string[]>([]);
@@ -120,6 +128,19 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
     setSelection([]);
     setSheet(null);
   }, [game.current, game.topCard.id, ownPlayer?.handCount, handKey]);
+  useEffect(() => {
+    setRecentPlayedCards([game.topCard]);
+  }, [room.code, game.phase]);
+  useEffect(() => {
+    if (events.some((event) => event.type === 'RESHUFFLED')) {
+      setRecentPlayedCards([game.topCard]);
+      return;
+    }
+    setRecentPlayedCards((cards) => {
+      if (cards[cards.length - 1]?.id === game.topCard.id) return cards;
+      return [...cards, game.topCard].slice(-2);
+    });
+  }, [game.topCard.id, events]);
   useEffect(() => {
     if (!sheet) { sheetProgress.setValue(0); return; }
     SUITS.forEach((suit) => suitScales[suit].setValue(1));
@@ -273,10 +294,21 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
     <RoomBackground theme={theme} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={[styles.tableHeader, { backgroundColor: tableTheme.environmentColor, borderBottomColor: tableTheme.border }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={!onLeave} onPress={() => setConfirmLeave(true)} style={[styles.backButton, { borderColor: tableTheme.border }]}><Text style={[styles.backGlyph, { color: tableTheme.accentLight }]}>‹</Text></Pressable>
+          <View style={styles.headerControls}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Home" disabled={!onLeave} onPress={() => setConfirmLeave(true)} style={[styles.backButton, { borderColor: tableTheme.border }]}>
+              <Svg width={space.xlarge} height={space.xlarge} viewBox="0 0 24 24" fill="none"><Path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7" stroke={tableTheme.accentLight} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => setSettingsVisible(true)} style={[styles.backButton, { borderColor: tableTheme.border }]}>
+              <Text style={[styles.gearGlyph, { color: tableTheme.accentLight }]}>⚙</Text>
+            </Pressable>
+          </View>
           <View style={styles.headerTitle}><Text style={styles.eyebrow}>NIKO KADI</Text><Text style={styles.roomLabel}>ROOM {room.code}</Text></View>
           <View style={[styles.livePill, { backgroundColor: tableTheme.backgroundDeep, borderColor: tableTheme.border }]}><Text numberOfLines={1} style={[styles.liveText, { color: tableTheme.primaryText }]}>{ownName}</Text></View>
         </View>
+        {balance !== null && balance !== undefined ? <View style={styles.coinHud}>
+          <CoinPill amount={balance.toLocaleString()} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Top up coins" onPress={() => setTopUpVisible(true)} style={[styles.coinPlus, { backgroundColor: tableTheme.backgroundDeep, borderColor: tableTheme.border }]}><Text style={[styles.coinPlusText, { color: tableTheme.accentLight }]}>+</Text></Pressable>
+        </View> : null}
         <View style={[styles.tableStage, { height: stageHeight }]} accessibilityLabel="Players">
           <EllipseTable theme={theme} style={[styles.tableSurface, { height: stageHeight * 0.7, top: stageHeight * 0.15 }]}>
             <Text style={[styles.potLabel, { color: tableTheme.accentLight, backgroundColor: tableTheme.backgroundDeep, borderColor: tableTheme.border }]}>●  POT  {pot.toLocaleString()}</Text>
@@ -288,8 +320,8 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
                 </View><Text style={[styles.pileLabel, { color: tableTheme.primaryText }]}>DRAW · {game.drawPileCount}</Text>
               </View>
               <View style={styles.pileColumn}>
-                <View style={styles.cardStack} accessibilityLabel={`Discard pile, ${game.discardCount} cards, top ${topCardLabel}`}>
-                  <ThemeCardBack theme={theme} width={38} /><ThemeCardBack theme={theme} width={38} />
+                <View testID="discard-card-stack" style={styles.cardStack} accessibilityLabel={`Discard pile, ${game.discardCount} cards, top ${topCardLabel}`}>
+                  {recentPlayedCards.slice(0, -1).map((card) => <CardFace key={card.id} card={card} width={38} style={styles.historyCard} />)}
                   <CardFace card={game.topCard} width={38} style={styles.topCard} />
                 </View><Text style={[styles.pileLabel, { color: tableTheme.primaryText }]}>DISCARD · {game.discardCount}</Text>
               </View>
@@ -303,6 +335,7 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
             const angle = Math.PI / 2 + (relativeSeat / game.players.length) * Math.PI * 2;
             const seatStyle = { left: `${50 + Math.cos(angle) * 40}%`, top: relativeSeat === 0 ? '74%' : `${50 + Math.sin(angle) * 37}%` };
             const name = member?.displayName ?? `Player ${player.seat + 1}`;
+            if (player.seat === ownSeat) return null;
             return <View key={player.seat} ref={(node) => { seatRefs.current[player.seat] = node; }} collapsable={false} testID={`seat-${player.seat}`} style={[styles.seat, seatStyle, current && styles.currentSeat]}>
               <View style={[styles.avatarRing, current && styles.currentAvatar]}><Avatar label={initials(name)} color={avatarColors[player.seat % avatarColors.length] ?? avatarColors[0]} theme={theme} size={34} accessibilityLabel={name} /><View style={[styles.dot, member?.connected ? styles.connected : styles.disconnected]} /><Text accessibilityLabel={`${player.seat === ownSeat ? 'Your' : name} hand count, ${player.handCount}`} style={styles.cardCount}>{player.handCount}</Text></View>
               <Text numberOfLines={1} style={styles.seatName}>{player.seat === ownSeat ? 'You' : name}</Text>
@@ -323,9 +356,13 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
           <Text style={[styles.handTitle, { color: tableTheme.primaryText }]}>Your hand · {hand.length} {hand.length === 1 ? 'card' : 'cards'}</Text>
           {isTurn ? <Text accessibilityLiveRegion="polite" style={[styles.handInstruction, { color: tableTheme.mutedText }]}>{handInstruction}</Text> : null}
           <View collapsable={false} style={styles.handViewport}><ScrollView testID="player-hand-scroll" horizontal showsHorizontalScrollIndicator keyboardShouldPersistTaps="handled" accessibilityLabel={`Your hand, ${hand.length} ${hand.length === 1 ? 'card' : 'cards'}`} accessibilityHint="Scroll horizontally to see every card in your hand." contentContainerStyle={styles.hand}>
-            {hand.map((card, index) => { const selectedIndex = selection.findIndex((item) => item.id === card.id); const dimmed = selection.length === 0 && !legalIds.includes(card.id); return <CardTile key={card.id} card={card} selectedIndex={selectedIndex} dimmed={dimmed} disabled={!selectable(card)} onPress={() => tapCard(card)} width={55} style={[styles.handCard, { zIndex: selectedIndex >= 0 ? 4 : index }]} />; })}
+            {hand.map((card, index) => { const selectedIndex = selection.findIndex((item) => item.id === card.id); const dimmed = selection.length === 0 && !legalIds.includes(card.id); const fanOffset = index - (hand.length - 1) / 2; const rotation = fanOffset * 2.2; const lift = selectedIndex >= 0 ? -7 : 0; return <CardTile key={card.id} card={card} selectedIndex={selectedIndex} dimmed={dimmed} disabled={!selectable(card)} onPress={() => tapCard(card)} width={55} style={[styles.handCard, { zIndex: selectedIndex >= 0 ? 4 : index, transform: [{ translateY: Math.abs(fanOffset) * 1.3 + lift }, { rotate: `${rotation}deg` }] }]} />; })}
           </ScrollView></View>
         </View>}
+        {ownPlayer ? <View ref={(node) => { seatRefs.current[ownPlayer.seat] = node; }} collapsable={false} testID={`seat-${ownPlayer.seat}`} style={[styles.ownSeatPlate, isTurn && styles.currentOwnSeat]}>
+          <View style={[styles.avatarRing, isTurn && styles.currentAvatar]}><Avatar label={initials(ownName)} color={avatarColors[ownPlayer.seat % avatarColors.length] ?? avatarColors[0]} theme={theme} size={34} accessibilityLabel={ownName} /></View>
+          <View style={styles.ownSeatMeta}><Text numberOfLines={1} style={styles.ownSeatName}>{ownName}</Text><Text style={styles.ownSeatCaption}>YOU</Text><Text accessibilityLabel={`Your seat hand count, ${ownPlayer.handCount} ${ownPlayer.handCount === 1 ? 'card' : 'cards'}`} style={styles.ownSeatCount}>{ownPlayer.handCount} {ownPlayer.handCount === 1 ? 'card' : 'cards'}</Text></View>
+        </View> : null}
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         {toasts.map((toast, index) => <Text key={`${toast}-${index}`} accessibilityRole="alert" style={styles.toast}>{toast}</Text>)}
       </ScrollView>
@@ -335,7 +372,7 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
         {game.phase === 'PLAYING' && ownPlayer?.status === 'ACTIVE' ? <Pressable accessibilityRole="button" disabled={!connected || busy || kadiCooldown} onPress={() => void callKadi()} style={({ pressed }) => [styles.action, styles.kadiAction, (!connected || busy || kadiCooldown) && styles.disabled, pressed && styles.actionPressed]}><Text style={styles.actionText}>Niko Kadi</Text></Pressable> : null}
         {selection.length > 0 ? <Pressable accessibilityRole="button" disabled={!connected || busy} onPress={() => setSelection([])} style={[styles.clearAction, (!connected || busy) && styles.disabled]}><Text style={styles.clearText}>Clear selection</Text></Pressable> : null}
       </View> : null}
-      {sheet !== null || confirmLeave || confirmDangerousDraw ? <View style={styles.overlay}>
+      {sheet !== null || confirmLeave || confirmDangerousDraw || settingsVisible || topUpVisible ? <View style={styles.overlay}>
         <View pointerEvents="none" style={styles.scrim} />
         {sheet !== null ? <Animated.View testID="parameter-sheet" style={[styles.sheet, { backgroundColor: colors.panel, borderColor: colors.gold }, { opacity: sheetProgress, transform: [{ translateY: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) }, { scale: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [0.98, 1] }) }] }]}>
           <Text style={[styles.sheetTitle, { color: colors.white }]}>{sheet.plan.kind === 'chooseCancelPart' ? 'Choose what to cancel' : sheet.chosenSuit ? 'Choose a rank' : 'Choose a suit'}</Text>
@@ -345,7 +382,17 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
           {sheet.plan.kind === 'chooseSuit' ? <Pressable accessibilityRole="button" disabled={!sheet.chosenSuit || busy} style={[styles.sheetButton, styles.sheetConfirm, (!sheet.chosenSuit || busy) && styles.disabled]} onPress={() => { if (sheet.chosenSuit) void doPlay({ chosenSuit: sheet.chosenSuit }); }}><Text style={styles.sheetConfirmText}>Confirm suit</Text></Pressable> : null}
           {sheet.plan.kind === 'chooseRequest' && sheet.chosenSuit ? RANKS.filter((rank) => NORMAL_RANKS.includes(rank) && hand.some((card) => card.id !== sheet.card.id && card.suit === sheet.chosenSuit && card.rank === rank)).map((rank) => <Pressable key={rank} accessibilityRole="button" style={styles.sheetButton} onPress={() => chooseRank(rank)}><Text style={styles.actionText}>{rank}</Text></Pressable>) : null}
           <Pressable accessibilityRole="button" style={[styles.cancelButton, { backgroundColor: colors.menuBackground, borderColor: colors.gold }]} onPress={() => setSheet(null)}><Text style={[styles.cancelLeaveText, { color: colors.white }]}>Cancel</Text></Pressable>
-        </Animated.View> : confirmLeave ? <View style={[styles.dialog, { backgroundColor: colors.panel, borderColor: colors.gold }]}>
+        </Animated.View> : settingsVisible ? <View style={[styles.dialog, { backgroundColor: colors.panel, borderColor: tableTheme.border }]}>
+          <Text style={[styles.sheetTitle, { color: tableTheme.primaryText }]}>Settings</Text>
+          <View style={styles.settingRow}><Text style={[styles.settingLabel, { color: tableTheme.primaryText }]}>Music</Text><Switch accessibilityLabel="Music" value={musicEnabled} onValueChange={setMusicEnabled} trackColor={{ false: colors.toggleOff, true: colors.toggleOn }} thumbColor={colors.white} /></View>
+          <View style={styles.settingRow}><Text style={[styles.settingLabel, { color: tableTheme.primaryText }]}>Sounds</Text><Switch accessibilityLabel="Sounds" value={soundEnabled} onValueChange={(value) => { setSoundEnabled(value); setUiSoundsEnabled(value); }} trackColor={{ false: colors.toggleOff, true: colors.toggleOn }} thumbColor={colors.white} /></View>
+          <View style={styles.settingRow}><Text style={[styles.settingLabel, { color: tableTheme.primaryText }]}>Vibration</Text><Switch accessibilityLabel="Vibration" value={vibrationEnabled} onValueChange={setVibrationEnabled} trackColor={{ false: colors.toggleOff, true: colors.toggleOn }} thumbColor={colors.white} /></View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close settings" style={styles.cancelLeaveButton} onPress={() => setSettingsVisible(false)}><Text style={[styles.cancelLeaveText, { color: tableTheme.accentLight }]}>Close</Text></Pressable>
+        </View> : topUpVisible ? <View style={[styles.dialog, { backgroundColor: colors.panel, borderColor: tableTheme.border }]}>
+          <Text style={[styles.sheetTitle, { color: tableTheme.primaryText }]}>Top up coins</Text>
+          <Text style={[styles.leaveCopy, { color: tableTheme.primaryText }]}>Top-up is a placeholder in this preview. No payment will be taken and your balance will not change.</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close top-up placeholder" style={styles.cancelLeaveButton} onPress={() => setTopUpVisible(false)}><Text style={[styles.cancelLeaveText, { color: tableTheme.accentLight }]}>Close</Text></Pressable>
+        </View> : confirmLeave ? <View style={[styles.dialog, { backgroundColor: colors.panel, borderColor: colors.gold }]}>
           <Text style={[styles.sheetTitle, { color: colors.white }]}>{offline ? 'Back to practice?' : 'Leave this table?'}</Text><Text style={[styles.leaveCopy, { color: colors.white }]}>{offline ? 'Your practice progress will be saved, and you can resume it later.' : 'Leaving during a game forfeits your seat and your current game stake.'}</Text>
           <Pressable accessibilityRole="button" style={styles.confirmLeaveButton} onPress={() => { setConfirmLeave(false); onLeave?.(); }}><Text style={styles.actionText}>{offline ? 'Back to practice' : 'Leave game'}</Text></Pressable><Pressable accessibilityRole="button" style={styles.cancelLeaveButton} onPress={() => setConfirmLeave(false)}><Text style={[styles.cancelLeaveText, { color: colors.goldLight }]}>{offline ? 'Stay in game' : 'Stay at table'}</Text></Pressable>
         </View> : <View style={[styles.dialog, { backgroundColor: colors.panel, borderColor: colors.gold }]}>
@@ -365,6 +412,20 @@ const space = designTokens.spacing;
 const radius = designTokens.radius;
 const dimensions = designTokens.dimensions;
 const styles = StyleSheet.create({
+  headerControls: { flexDirection: 'row', alignItems: 'center', gap: space.xsmall },
+  gearGlyph: { fontSize: type.size.title, lineHeight: type.size.title, fontFamily: type.family.display },
+  coinHud: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: space.small, marginTop: -space.xsmall },
+  coinPlus: { width: dimensions.touchTarget, height: dimensions.touchTarget, alignItems: 'center', justifyContent: 'center', borderWidth: designTokens.border.standard, borderRadius: radius.capsule },
+  coinPlusText: { fontSize: type.size.title, lineHeight: type.size.title, fontFamily: type.family.display, fontWeight: type.weight.black },
+  historyCard: { position: 'absolute', left: space.xsmall, top: space.xsmall, width: 38, height: 54, minHeight: 0, borderRadius: radius.small, zIndex: 1, transform: [{ rotate: '-14deg' }] },
+  ownSeatPlate: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: space.small, paddingHorizontal: space.medium, paddingVertical: space.small, minHeight: dimensions.touchTarget, backgroundColor: colors.panel, borderColor: colors.gold, borderWidth: designTokens.border.hairline, borderRadius: radius.medium, ...designTokens.shadow.panel },
+  currentOwnSeat: { borderWidth: designTokens.border.standard, borderColor: colors.goldLight },
+  ownSeatMeta: { alignItems: 'flex-start', maxWidth: dimensions.webPhoneWidth - dimensions.screenGutter * 2 },
+  ownSeatName: { color: colors.white, fontFamily: type.family.display, fontSize: type.size.small },
+  ownSeatCaption: { color: colors.goldLight, fontSize: type.size.micro, letterSpacing: designTokens.typography.tracking.compact, fontFamily: type.family.display },
+  ownSeatCount: { color: colors.white, fontSize: type.size.caption, fontFamily: type.family.body },
+  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: dimensions.touchTarget, borderBottomWidth: designTokens.border.hairline, borderBottomColor: withAlpha(colors.goldLight, '55'), paddingHorizontal: space.small },
+  settingLabel: { fontSize: type.size.body, fontFamily: type.family.heading },
   screen: { flex: 1, maxWidth: dimensions.webPhoneWidth, width: '100%', alignSelf: 'center' },
   content: { flexGrow: 1, width: '100%', paddingHorizontal: dimensions.panelGutter, paddingTop: space.medium, paddingBottom: space.small, gap: space.small },
   tableHeader: { minHeight: dimensions.header, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
