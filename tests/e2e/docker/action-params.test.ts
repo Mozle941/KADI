@@ -32,8 +32,10 @@ it('allows a one-card finish only after Kadi and only with a normal card', () =>
 });
 
 it('calls Kadi only when the accepted play leaves exactly one card', () => {
-  expect(shouldCallKadiAfterPlay(2, 1)).toBe(true);
-  expect(shouldCallKadiAfterPlay(3, 2)).toBe(true);
-  expect(shouldCallKadiAfterPlay(3, 1)).toBe(false);
-  expect(shouldCallKadiAfterPlay(1, 1)).toBe(false);
+  expect(shouldCallKadiAfterPlay(2, 1, '4')).toBe(true);
+  expect(shouldCallKadiAfterPlay(3, 2, 'K')).toBe(true);
+  expect(shouldCallKadiAfterPlay(3, 1, '4')).toBe(false);
+  expect(shouldCallKadiAfterPlay(1, 1, '4')).toBe(false);
+  expect(shouldCallKadiAfterPlay(2, 1, 'Q')).toBe(false);
+  expect(shouldCallKadiAfterPlay(2, 1, '8')).toBe(false);
 });

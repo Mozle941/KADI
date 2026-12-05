@@ -8,8 +8,8 @@ export function canFinish(card: Card, kadiCalled: boolean): boolean {
   return kadiCalled && normalRanks.has(card.rank);
 }
 
-export function shouldCallKadiAfterPlay(handSize: number, playedCardCount: number): boolean {
-  return handSize - playedCardCount === 1;
+export function shouldCallKadiAfterPlay(handSize: number, playedCardCount: number, rank: Card['rank']): boolean {
+  return handSize - playedCardCount === 1 && rank !== 'Q' && rank !== '8';
 }
 
 function choose<T>(values: readonly T[], random: () => number): T | null {

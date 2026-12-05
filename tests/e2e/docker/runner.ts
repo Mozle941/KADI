@@ -146,7 +146,7 @@ async function playOne(clients: Socket[]): Promise<void> {
       if (!card || params === null) continue;
       const items = [{ cardId, ...params }];
       result = await ack(actor, 'game:play', { items });
-      if (result.ok) callKadi = shouldCallKadiAfterPlay(own.hand.length, items.length);
+      if (result.ok) callKadi = shouldCallKadiAfterPlay(own.hand.length, items.length, card.rank);
       if (result.ok || result.error.code !== 'UNSPECIFIED_RULE') break;
       lastUnspecified = result;
     }
