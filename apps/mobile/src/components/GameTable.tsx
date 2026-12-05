@@ -20,6 +20,8 @@ const suitSymbols: Record<Suit, string> = { H: '♥', D: '♦', S: '♠', C: '�
 const rankOrder: Record<string, number> = { A: 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, J: 11, Q: 12, K: 13 };
 const avatarColors = designTokens.colors.avatarPalette;
 const patternMarks = Array.from({ length: 8 }, (_, index) => index);
+const CARD_DEAL_ANIMATION_MS = 650;
+const CARD_DEAL_PAUSE_MS = 100;
 
 type Props = {
   game: GameStatePayload;
@@ -158,8 +160,9 @@ export function GameTable({ game, room, userId, events, connected, busy, error, 
         if (!source || !target) continue;
         flightProgress.setValue(0);
         setCardFlight({ ...source, dx: target.x + target.width / 2 - (source.x + source.width / 2), dy: target.y + target.height / 2 - (source.y + source.height / 2) });
-        await new Promise<void>((resolve) => requestAnimationFrame(() => Animated.timing(flightProgress, { toValue: 1, duration: 340, useNativeDriver: true }).start(() => resolve())));
+        await new Promise<void>((resolve) => requestAnimationFrame(() => Animated.timing(flightProgress, { toValue: 1, duration: CARD_DEAL_ANIMATION_MS, useNativeDriver: true }).start(() => resolve())));
         setCardFlight(null);
+        if (dealQueueRef.current.length > 0) await new Promise<void>((resolve) => setTimeout(resolve, CARD_DEAL_PAUSE_MS));
       }
       processingDealsRef.current = false;
     };
