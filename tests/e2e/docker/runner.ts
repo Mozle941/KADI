@@ -2,7 +2,7 @@ import { execFile as execFileCallback } from 'node:child_process';
 import { promisify } from 'node:util';
 import { io, type Socket } from 'socket.io-client';
 import type { GameStatePayload, RoomRecord, ServerEventPayloads } from '../../../apps/server/src/types.js';
-import { canFinish, parameters } from './action-params.js';
+import { canFinish, parameters, shouldCallKadiAfterPlay } from './action-params.js';
 
 const execFile = promisify(execFileCallback);
 const root = new URL('../../../', import.meta.url).pathname.replace(/\/$/, '');
@@ -77,15 +77,26 @@ async function emitOk(client: Socket, event: string, ...payload: unknown[]): Pro
   assert(result.ok, `${event} rejected: ${JSON.stringify(result)}`);
   return result;
 }
-function waitEvent<T>(client: Socket, event: string, accept: (value: T) => boolean = () => true, ms = 10_000): Promise<T> {
+function waitEvent<T>(client: Socket, event: string, accept: (value: T) => boolean = () => true, ms = 10_000, signal?: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { client.off(event, listener); reject(new Error(`Timed out waiting for ${event}`)); }, ms);
-    const listener = (value: T): void => {
-      if (!accept(value)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const cleanup = (): void => {
       clearTimeout(timer);
       client.off(event, listener);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const listener = (value: T): void => {
+      if (!accept(value)) return;
+      cleanup();
       resolve(value);
     };
+    const onAbort = (): void => {
+      cleanup();
+      reject(new Error(`Stopped waiting for ${event}`));
+    };
+    if (signal?.aborted) { reject(new Error(`Stopped waiting for ${event}`)); return; }
+    timer = setTimeout(() => { cleanup(); reject(new Error(`Timed out waiting for ${event}`)); }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
     client.on(event, listener);
   });
 }
@@ -122,6 +133,7 @@ async function playOne(clients: Socket[]): Promise<void> {
   const own = state.players.find((candidate) => candidate.seat === state.current);
   assert(own, 'Current player view missing');
   let result: Ack;
+  let callKadi = false;
   const soleCardCannotFinish = own.hand.length === 1 && !canFinish(own.hand[0]!, player.kadiCalled);
   if (state.legalCardIds.length === 0 || soleCardCannotFinish) result = await ack(actor, 'game:draw');
   else {
@@ -132,7 +144,9 @@ async function playOne(clients: Socket[]): Promise<void> {
       const card = own.hand.find((candidate) => candidate.id === cardId);
       const params = card ? parameters(card, state) : null;
       if (!card || params === null) continue;
-      result = await ack(actor, 'game:play', { items: [{ cardId, ...params }] });
+      const items = [{ cardId, ...params }];
+      result = await ack(actor, 'game:play', { items });
+      if (result.ok) callKadi = shouldCallKadiAfterPlay(own.hand.length, items.length);
       if (result.ok || result.error.code !== 'UNSPECIFIED_RULE') break;
       lastUnspecified = result;
     }
@@ -148,12 +162,23 @@ async function playOne(clients: Socket[]): Promise<void> {
     }
   }
   assert(result.ok, `Action failed for ${player.id}: ${JSON.stringify(result)}`);
-  const latest = await persistedRoomForUsers(clients.map((client) => userBySocket.get(client)!));
-  assert(latest.game, 'Game disappeared after action');
-  const updatedPlayer = latest.game.players.find((candidate) => candidate.id === player.id);
-  if (updatedPlayer && latest.game.kadiWindow?.callerSeat === updatedPlayer.seat) {
+  if (callKadi) {
     const kadi = await ack(actor, 'game:kadi');
     assert(kadi.ok, `game:kadi failed for ${player.id}: ${JSON.stringify(kadi)}`);
+  }
+}
+
+async function playUntilGameOver(users: string[], clients: Socket[], eventClient: Socket, actionLimit: number, limitMessage: string): Promise<Over> {
+  const controller = new AbortController();
+  const finished = waitEvent<Over>(eventClient, 'game:over', (value) => value.settlement === 'DONE', 180_000, controller.signal);
+  try {
+    let steps = 0;
+    while ((await persistedRoomForUsers(users)).phase !== 'FINISHED' && steps++ < actionLimit) await playOne(clients);
+    assert(steps < actionLimit, limitMessage);
+    return await finished;
+  } finally {
+    controller.abort();
+    await finished.catch(() => undefined);
   }
 }
 async function persistedRoomForUsers(users: string[]): Promise<RoomRecord> {
@@ -210,11 +235,7 @@ async function fullGameAndWithinTurnReconnect(): Promise<void> {
   const currentSeat = resumedRoom.game!.players.find((player) => player.id === actorId)!.seat;
   const resumedHand = resumed.players.find((player) => player.seat === currentSeat)!.hand.map((card) => card.id).sort().join(',');
   assert(resumedHand === originalHand, 'Within-turn reconnect changed the player hand');
-  let steps = 0;
-  const finished = waitEvent<Over>(clients[0]!, 'game:over', (value) => value.settlement === 'DONE', 180_000);
-  while ((await persistedRoomForUsers(users)).phase !== 'FINISHED' && steps++ < 2_000) await playOne(clients);
-  assert(steps < 2_000, 'Two-player game exceeded 2,000 actions');
-  const over = await finished;
+  const over = await playUntilGameOver(users, clients, clients[0]!, 2_000, 'Two-player game exceeded 2,000 actions');
   assert(over.winnerUserId !== null && over.pot === 2 * buyIn, 'Unexpected two-player game settlement');
   await delay(100);
   assert([...overNotices.values()].every((count) => count === 1), `Expected exactly one game:over per participant, got ${JSON.stringify([...overNotices])}`);
@@ -259,11 +280,7 @@ async function crashRecovery(): Promise<void> {
   clients.push(...newClients);
   const allReconnected = await eventuallyRoom(users, (record) => record.members.every((member) => member.connected));
   assert(allReconnected.game?.players.reduce((sum, player) => sum + player.timeouts, 0) === timeoutTotalAfter, 'Reconnect caused an additional timeout');
-  const overPromise = waitEvent<Over>(newClients[0]!, 'game:over', (value) => value.settlement === 'DONE', 180_000);
-  let steps = 0;
-  while ((await persistedRoomForUsers(users)).phase !== 'FINISHED' && steps++ < 2_000) await playOne(newClients);
-  assert(steps < 2_000, 'Crash-recovered three-player game exceeded 2,000 actions');
-  const over = await overPromise;
+  const over = await playUntilGameOver(users, newClients, newClients[0]!, 2_000, 'Crash-recovered three-player game exceeded 2,000 actions');
   assert(over.winnerUserId !== null && over.pot === 3 * buyIn, 'Unexpected recovered-game settlement');
   await delay(100);
   const finalRoom = await persistedRoomForUsers(users);
